@@ -590,9 +590,6 @@ export function Dashboard({ p, stats, weeks, maxWeek, rate, unbilledMins, runnin
   const invLive: Any[] = (p.invoices ?? []).filter((i: Any) => i.status !== "draft");
   const invNew: Any[] = invLive.filter((i: Any) => i.status === "sent");
   const todoOpen: Any[] = cards.filter((c: Any) => c.status !== "done").sort((a: Any, b: Any) => ((b.important ? 1 : 0) - (a.important ? 1 : 0)) || String(a.due_date ?? "9999-99-99").localeCompare(String(b.due_date ?? "9999-99-99")));
-  const paidDays = (p.invoices ?? []).filter((i: Any) => i.status === "paid" && i.paid_at).map((i: Any) => String(i.paid_at).slice(0, 10)).sort();
-  const lastPaid = paidDays.length ? paidDays[paidDays.length - 1] : "";
-  const sincePaidMins = (p.time ?? []).filter((e: Any) => e.ended_at && Number(e.minutes) > 0 && (!lastPaid || londonDay(String(e.started_at ?? e.created_at)) >= lastPaid)).reduce((s: number, e: Any) => s + Number(e.minutes), 0);
   const urgentOpen = todoOpen.filter((c: Any) => c.important);
   const toggleDay = async (dow: number) => {
     const prefs = (p.client?.portal_prefs ?? {}) as Any;
@@ -722,8 +719,8 @@ export function Dashboard({ p, stats, weeks, maxWeek, rate, unbilledMins, runnin
     <div className="space-y-5">
       <div className={`grid grid-cols-2 gap-4 ${isNat ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}>
         <Tile icon={<ClipboardList className="h-5 w-5" />} tone="navy" label={isNat ? "Tasks to do" : "Tasks Outstanding"} value={String(isNat ? todoCount : stats.open)} sub="on the board" onClick={() => go("board")} />
-        {!isNat && <Tile icon={<Clock className="h-5 w-5" />} label="This week" value={fmtMins(sincePaidMins)} sub="hours logged · resets when an invoice is paid" onClick={() => go("time")} />}
-        {isNat ? <Tile icon={<Clock className="h-5 w-5" />} label="This week" value={fmtMins(sincePaidMins)} sub="hours logged · resets when an invoice is paid" onClick={() => go("time")} />
+        {!isNat && <Tile icon={<Clock className="h-5 w-5" />} label="This week" value={fmtMins(unbilledMins)} sub="hours logged · resets when invoiced" onClick={() => go("time")} />}
+        {isNat ? <Tile icon={<Clock className="h-5 w-5" />} label="This week" value={fmtMins(unbilledMins)} sub="hours logged · resets when invoiced" onClick={() => go("time")} />
           : <Tile icon={<Play className="h-5 w-5" />} tone="dark" label="My to do" value={String(mineOpen)} sub="assigned to you" onClick={() => go("mytodo")} />}
         {isNat ? null
           : <Tile icon={<Check className="h-5 w-5" />} tone="navy" label="Completed" value={String(doneCount)} sub="tasks finished" onClick={() => go("board")} />}
