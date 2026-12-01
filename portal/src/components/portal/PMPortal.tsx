@@ -2552,7 +2552,9 @@ export function TemplatesTab({ saved }: { saved?: Any[] }) {
             )}
           </div>
           <div className="mt-3 flex items-center justify-between gap-3">
-            <p className="text-[11px] text-[#5e5e5e]">Preview only — download a copy to edit it.</p>
+            <p className="text-[11px] text-[#5e5e5e]">
+              <a className="underline decoration-dotted underline-offset-2 hover:text-[#1f2630]" href={openUrl} target="_blank" rel="noreferrer">Preview not loading? Open in a new tab</a>
+            </p>
             <a className="inline-flex items-center gap-1.5 rounded-full bg-[var(--pm-navy)] px-4 py-2 text-xs font-semibold text-white" href={openUrl} target="_blank" rel="noreferrer" download>
               <FileDown className="h-3.5 w-3.5" /> Download
             </a>
