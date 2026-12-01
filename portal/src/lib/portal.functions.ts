@@ -345,8 +345,12 @@ export const portalAction = createServerFn({ method: "POST" })
       if (!title) throw new Error("Give the task a title first.");
       const status = CARD_STATUSES.includes(String(a.status)) ? String(a.status) : "todo";
       const { data: last } = await admin.from("board_cards").select("position").eq("client_id", cid).eq("status", status).order("position", { ascending: false }).limit(1);
+      const { data: first } = await admin.from("board_cards").select("position").eq("client_id", cid).eq("status", status).order("position", { ascending: true }).limit(1);
       const by = a.actor === "Natalie" ? "Natalie" : "Sara";
-      const payload: Any = { client_id: cid, title: title.slice(0, 200), notes: a.notes ? String(a.notes).slice(0, 2000) : null, status, position: (Number((last as Any)?.[0]?.position) || 0) + 10, created_by: by };
+      const bottomPos = (Number((last as Any)?.[0]?.position) || 0) + 10;
+      const topPos = Number((first as Any)?.[0]?.position);
+      const nextPos = by === "Natalie" && Number.isFinite(topPos) ? topPos - 10 : bottomPos;
+      const payload: Any = { client_id: cid, title: title.slice(0, 200), notes: a.notes ? String(a.notes).slice(0, 2000) : null, status, position: nextPos, created_by: by };
       if (a.important === true) payload.important = true;
       if (typeof a.due_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(a.due_date)) payload.due_date = a.due_date;
       let inserted = await admin.from("board_cards").insert(payload).select("id").single();

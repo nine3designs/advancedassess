@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowUpRight, ArrowLeft, ArrowRight, Bell, CalendarDays, Car, Check, ChevronDown, ChevronLeft, ChevronRight, Circle, ClipboardList, Clock, FileDown, FileText, Flag, FolderOpen, LayoutDashboard, ListTodo, Mail, Menu, Paperclip, Pencil, Play, Plus, ShieldCheck, Square, StickyNote, Trash2, Upload, X } from "lucide-react";
+import { ArrowUpRight, ArrowLeft, ArrowRight, Bell, CalendarDays, Car, Check, ChevronDown, ChevronLeft, ChevronRight, Circle, ClipboardList, Clock, Eye, FileDown, FileText, Flag, FolderOpen, LayoutDashboard, ListTodo, Mail, Menu, Paperclip, Pencil, Play, Plus, ShieldCheck, Square, StickyNote, Trash2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { downloadInvoicePdf, downloadNotesPdf } from "@/lib/invoice-pdf";
 import { Button } from "@/components/ui/button";
@@ -2493,13 +2493,18 @@ export function TemplatesTab({ saved }: { saved?: Any[] }) {
   for (const s of Array.isArray(saved) ? saved : []) {
     if (s && typeof s.key === "string") map.set(s.key, s);
   }
+  const [open, setOpen] = useState<{ title: string; url: string } | null>(null);
+  const openUrl = open?.url ?? "";
+  const ext = openUrl.split("?")[0].split("#")[0].split(".").pop()?.toLowerCase() ?? "";
+  const isImg = ["jpg", "jpeg", "png", "webp", "gif", "svg"].includes(ext);
+  const isPdf = ext === "pdf";
   return (
     <div className="space-y-4">
       <div className="pm-card p-6">
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-lg font-semibold">Templates &amp; brand files</h2>
-            <p className="mt-1 text-xs text-[#5e5e5e]">Everything you need to run an assessment · download and keep your own copy</p>
+            <p className="mt-1 text-xs text-[#5e5e5e]">Everything you need to run an assessment · preview here, download a copy to edit</p>
           </div>
           <span className="pm-circle orange"><FileText className="h-4 w-4" /></span>
         </div>
@@ -2510,15 +2515,22 @@ export function TemplatesTab({ saved }: { saved?: Any[] }) {
             const Ic = c.Icon;
             return (
               <div key={c.key} className="flex flex-col rounded-2xl border border-[#e6e8ea] bg-white p-4">
-                <span className="pm-circle orange"><Ic className="h-4 w-4" /></span>
-                <p className="mt-3 text-sm font-semibold text-[#1f2630]">{c.title}</p>
-                <p className="mt-1 flex-1 text-xs leading-5 text-[#5e5e5e]">{c.desc}</p>
+                <button type="button" disabled={!url} onClick={() => url && setOpen({ title: c.title, url })} className="flex-1 text-left disabled:cursor-default">
+                  <span className="pm-circle orange"><Ic className="h-4 w-4" /></span>
+                  <span className="mt-3 block text-sm font-semibold text-[#1f2630]">{c.title}</span>
+                  <span className="mt-1 block text-xs leading-5 text-[#5e5e5e]">{c.desc}</span>
+                </button>
                 <div className="mt-3 flex items-center justify-between gap-2">
                   <span className="pm-chip">{c.kind}</span>
                   {url ? (
-                    <a className="inline-flex items-center gap-1.5 rounded-full bg-[var(--pm-navy)] px-3 py-1.5 text-[11px] font-semibold text-white" href={url} target="_blank" rel="noreferrer" download>
-                      <FileDown className="h-3.5 w-3.5" /> Download
-                    </a>
+                    <div className="flex items-center gap-1.5">
+                      <button type="button" onClick={() => setOpen({ title: c.title, url })} className="inline-flex items-center gap-1.5 rounded-full border border-[#d8dde2] px-3 py-1.5 text-[11px] font-semibold text-[#1f2630]">
+                        <Eye className="h-3.5 w-3.5" /> Preview
+                      </button>
+                      <a className="inline-flex items-center gap-1.5 rounded-full bg-[var(--pm-navy)] px-3 py-1.5 text-[11px] font-semibold text-white" href={url} target="_blank" rel="noreferrer" download>
+                        <FileDown className="h-3.5 w-3.5" /> Download
+                      </a>
+                    </div>
                   ) : (
                     <span className="text-[11px] font-medium text-[#98a0aa]">File coming soon</span>
                   )}
@@ -2529,6 +2541,24 @@ export function TemplatesTab({ saved }: { saved?: Any[] }) {
         </div>
         <p className="mt-4 text-xs text-[#5e5e5e]">Something missing or out of date? Message Natalie and she will update it.</p>
       </div>
+      <Dialog open={!!open} onOpenChange={(o: boolean) => { if (!o) setOpen(null); }}>
+        <DialogContent className="max-w-3xl">
+          <DialogHeader><DialogTitle>{open?.title ?? "Preview"}</DialogTitle></DialogHeader>
+          <div className="mt-3 overflow-hidden rounded-xl border border-[#e6e8ea] bg-[#f3f4f6]">
+            {isImg ? (
+              <img src={openUrl} alt={open?.title ?? ""} className="max-h-[70vh] w-full object-contain" />
+            ) : (
+              <iframe title={open?.title ?? "Preview"} src={isPdf ? openUrl : `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(openUrl)}`} className="h-[70vh] w-full border-0 bg-white" />
+            )}
+          </div>
+          <div className="mt-3 flex items-center justify-between gap-3">
+            <p className="text-[11px] text-[#5e5e5e]">Preview only — download a copy to edit it.</p>
+            <a className="inline-flex items-center gap-1.5 rounded-full bg-[var(--pm-navy)] px-4 py-2 text-xs font-semibold text-white" href={openUrl} target="_blank" rel="noreferrer" download>
+              <FileDown className="h-3.5 w-3.5" /> Download
+            </a>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
