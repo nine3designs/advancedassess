@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowUpRight, ArrowLeft, ArrowRight, Bell, CalendarDays, Car, Check, ChevronDown, ChevronLeft, ChevronRight, Circle, ClipboardList, Clock, FileDown, FileText, Flag, FolderOpen, LayoutDashboard, ListTodo, Menu, Paperclip, Pencil, Play, Plus, Square, StickyNote, Trash2, Upload, X } from "lucide-react";
+import { ArrowUpRight, ArrowLeft, ArrowRight, Bell, CalendarDays, Car, Check, ChevronDown, ChevronLeft, ChevronRight, Circle, ClipboardList, Clock, FileDown, FileText, Flag, FolderOpen, LayoutDashboard, ListTodo, Mail, Menu, Paperclip, Pencil, Play, Plus, ShieldCheck, Square, StickyNote, Trash2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { downloadInvoicePdf, downloadNotesPdf } from "@/lib/invoice-pdf";
 import { Button } from "@/components/ui/button";
@@ -36,6 +36,7 @@ export const TAB_ICONS: Record<string, Any> = {
   notes: StickyNote,
   cases: FolderOpen,
   assess: Flag,
+  templates: FileText,
 };
 
 const londonDay = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date(iso));
@@ -204,6 +205,7 @@ export function PMPortal({ p, token }: { p: Any; token: string | null }) {
     { v: "mytodo", l: "My Tasks" },
     { v: "cases", l: "Cases" },
     { v: "assess", l: "Assessments" },
+    { v: "templates", l: "Templates" },
     { v: "time", l: "Time & Invoices" },
     { v: "mileage", l: "Mileage" },
     { v: "notes", l: "Notes" },
@@ -317,6 +319,7 @@ export function PMPortal({ p, token }: { p: Any; token: string | null }) {
         {tab === "mytodo" && viewer !== "Natalie" && <MyTodoTab p={p} viewer={viewer} act={act} />}
         {tab === "cases" && <CasesTab p={p} viewer={viewer} act={act} />}
         {tab === "assess" && <AssessmentsTab />}
+        {tab === "templates" && viewer === "Jermaine" && <TemplatesTab saved={((p.client?.portal_prefs?.templates ?? []) as Any[])} />}
       </main>
 
         <footer className="pm-foot">Advanced Assessment &amp; Solutions · HQ Portal - Crafted by <a href="https://nine3designs.co.uk" target="_blank" rel="noreferrer">Nine3 Designs</a></footer>
@@ -2470,6 +2473,61 @@ export function AssessmentsTab() {
             </li>
           ))}
         </ul>
+      </div>
+    </div>
+  );
+}
+
+const TEMPLATE_CARDS: { key: string; title: string; desc: string; kind: string; Icon: Any }[] = [
+  { key: "mald", title: "MALD Template", desc: "The MALD® assessment report template — start every report from this.", kind: "Word", Icon: FileText },
+  { key: "plan", title: "Assessment Plan Template", desc: "Complete within 7 days of instruction, then send to Sara to circulate.", kind: "Word", Icon: ClipboardList },
+  { key: "signature", title: "My Email Signature", desc: "Your Advanced Assessment & Solutions email signature.", kind: "Signature", Icon: Mail },
+  { key: "welcome", title: "Welcome Pack", desc: "The pack families receive at the start of an assessment.", kind: "PDF", Icon: FolderOpen },
+  { key: "policies", title: "Policies", desc: "Advanced Assessment & Solutions policies and procedures.", kind: "PDF", Icon: ShieldCheck },
+  { key: "logo-circle", title: "Logo Circle", desc: "Round logo for stamps, stickers and social posts.", kind: "Image", Icon: Circle },
+  { key: "logo-header", title: "Logo Header", desc: "Wide logo lockup for letters, reports and documents.", kind: "Image", Icon: FileDown },
+];
+
+export function TemplatesTab({ saved }: { saved?: Any[] }) {
+  const map = new Map<string, Any>();
+  for (const s of Array.isArray(saved) ? saved : []) {
+    if (s && typeof s.key === "string") map.set(s.key, s);
+  }
+  return (
+    <div className="space-y-4">
+      <div className="pm-card p-6">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-lg font-semibold">Templates &amp; brand files</h2>
+            <p className="mt-1 text-xs text-[#5e5e5e]">Everything you need to run an assessment · download and keep your own copy</p>
+          </div>
+          <span className="pm-circle orange"><FileText className="h-4 w-4" /></span>
+        </div>
+        <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {TEMPLATE_CARDS.map((c) => {
+            const s = map.get(c.key) ?? {};
+            const url = typeof s.url === "string" && s.url ? s.url : "";
+            const Ic = c.Icon;
+            return (
+              <div key={c.key} className="flex flex-col rounded-2xl border border-[#e6e8ea] bg-white p-4">
+                <span className="pm-circle orange"><Ic className="h-4 w-4" /></span>
+                <p className="mt-3 text-sm font-semibold text-[#1f2630]">{c.title}</p>
+                <p className="mt-1 flex-1 text-xs leading-5 text-[#5e5e5e]">{c.desc}</p>
+                <div className="mt-3 flex items-center justify-between gap-2">
+                  <span className="pm-chip">{c.kind}</span>
+                  {url ? (
+                    <a className="inline-flex items-center gap-1.5 rounded-full bg-[var(--pm-navy)] px-3 py-1.5 text-[11px] font-semibold text-white" href={url} target="_blank" rel="noreferrer" download>
+                      <FileDown className="h-3.5 w-3.5" /> Download
+                    </a>
+                  ) : (
+                    <span className="text-[11px] font-medium text-[#98a0aa]">File coming soon</span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <p className="mt-4 text-xs text-[#5e5e5e]">Something missing or out of date? Message Natalie and she will update it.</p>
       </div>
     </div>
   );
