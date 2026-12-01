@@ -113,7 +113,8 @@ export function PMPortal({ p, token }: { p: Any; token: string | null }) {
     } catch (e) { toast.error((e as Error).message); return null; }
   };
 
-  const isJermToken = !!token && token === String((p.client?.portal_prefs ?? {}).jermaine_token ?? "");
+  const jermTokenKey = String((p.client?.portal_prefs ?? {}).jermaine_token ?? "").trim().toLowerCase();
+  const isJermToken = !!token && jermTokenKey !== "" && token.trim().toLowerCase() === jermTokenKey;
   const [viewer, setViewer] = useState<"Sara" | "Natalie" | "Jermaine">(isJermToken ? "Jermaine" : "Sara");
   useEffect(() => {
     (async () => {

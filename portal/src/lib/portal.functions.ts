@@ -13,7 +13,11 @@ async function resolveClient(access: Access) {
     if (data) return { client: data, admin: supabaseAdmin };
     const slug = access.token.toLowerCase().replace(/[^a-z0-9]/g, "");
     const { data: candidates } = await supabaseAdmin.from("clients").select("*").eq("access_method", "link").eq("portal_enabled", true);
-    const jerm = (candidates ?? []).find((c: { portal_prefs?: { jermaine_token?: string | null } }) => String(c.portal_prefs?.jermaine_token ?? "") === access.token);
+    const tokenKey = String(access.token).trim().toLowerCase();
+    const jerm = (candidates ?? []).find((c: { portal_prefs?: { jermaine_token?: string | null } }) => {
+      const saved = String(c.portal_prefs?.jermaine_token ?? "").trim().toLowerCase();
+      return saved !== "" && saved === tokenKey;
+    });
     if (jerm) return { client: jerm, admin: supabaseAdmin };
     const named = (candidates ?? []).find((c: { portal_prefs?: { slug?: string | null }; company?: string | null; name?: string | null }) => {
       const saved = String(c.portal_prefs?.slug ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
