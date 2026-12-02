@@ -1213,8 +1213,8 @@ function MyTodoTab({ p, viewer, act }: { p: Any; viewer: string; act: Act }) {
         </div>
       </div>
       {composer && (
-        <AddComposer col="mytodo" startImportant={composer === "urgent"} onCancel={() => setComposer(null)} onSubmit={async (title, notes, files, important) => {
-          const r = await act({ type: "cardAdd", title, notes, status: "todo", actor: viewer, important: !!important }, important ? "Urgent task added" : "Task added");
+        <AddComposer col="mytodo" startImportant={composer === "urgent"} onCancel={() => setComposer(null)} onSubmit={async (title, notes, files, important, due) => {
+          const r = await act({ type: "cardAdd", title, notes, status: "todo", actor: viewer, important: !!important, due_date: due || undefined }, important ? "Urgent task added" : "Task added");
           if (r?.id && files.length) await act({ type: "cardFiles", id: r.id, files, actor: viewer }, "File attached to task");
           if (r) setComposer(null);
           return r;
@@ -2815,6 +2815,27 @@ export function Board({ p, viewer, act, go, autoAdd, onAutoAddDone, autoAddUrgen
 
   const [urgentStart, setUrgentStart] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [focus, setFocus] = useState<"all" | "over" | "today" | "week" | "none">("all");
+  const todayKey = londonDay(new Date().toISOString());
+  const weekKey = londonDay(new Date(Date.now() + 7 * 864e5).toISOString());
+  const openCards = cards.filter((c: Any) => c.status !== "done");
+  const dayOf = (c: Any) => String(c.due_date ?? "").slice(0, 10);
+  const counts = {
+    all: openCards.length,
+    over: openCards.filter((c: Any) => dayOf(c) && dayOf(c) < todayKey).length,
+    today: openCards.filter((c: Any) => dayOf(c) === todayKey).length,
+    week: openCards.filter((c: Any) => dayOf(c) && dayOf(c) > todayKey && dayOf(c) <= weekKey).length,
+    none: openCards.filter((c: Any) => !c.due_date).length,
+  };
+  const inFocus = (c: Any) => {
+    if (focus === "all") return true;
+    const d = dayOf(c);
+    if (focus === "none") return !d;
+    if (!d) return false;
+    if (focus === "over") return d < todayKey;
+    if (focus === "today") return d === todayKey;
+    return d > todayKey && d <= weekKey;
+  };
   useEffect(() => {
     if (autoAdd) { setComposer("todo"); setUrgentStart(false); if (onAutoAddDone) onAutoAddDone(); }
   }, [autoAdd]);
@@ -2822,7 +2843,15 @@ export function Board({ p, viewer, act, go, autoAdd, onAutoAddDone, autoAddUrgen
     if (autoAddUrgent) { setComposer("todo"); setUrgentStart(true); if (onAutoAddUrgentDone) onAutoAddUrgentDone(); }
   }, [autoAddUrgent]);
 
-  const colCards = (key: string) => cards.filter((c: Any) => c.status === key).sort((a: Any, b: Any) => ((b.important ? 1 : 0) - (a.important ? 1 : 0)) || a.position - b.position || String(a.created_at).localeCompare(String(b.created_at)));
+  const colCards = (key: string) => cards.filter((c: Any) => c.status === key && inFocus(c)).sort((a: Any, b: Any) => {
+    const aOver = a.status !== "done" && String(a.due_date ?? "").slice(0, 10) && String(a.due_date).slice(0, 10) < todayKey ? 0 : 1;
+    const bOver = b.status !== "done" && String(b.due_date ?? "").slice(0, 10) && String(b.due_date).slice(0, 10) < todayKey ? 0 : 1;
+    return (aOver - bOver)
+      || ((b.important ? 1 : 0) - (a.important ? 1 : 0))
+      || String(a.due_date ?? "9999-99-99").localeCompare(String(b.due_date ?? "9999-99-99"))
+      || Number(a.position) - Number(b.position)
+      || String(a.created_at).localeCompare(String(b.created_at));
+  });
 
   async function dropInto(status: string, beforeId?: string) {
     if (!dragId) return;
@@ -2857,6 +2886,29 @@ export function Board({ p, viewer, act, go, autoAdd, onAutoAddDone, autoAddUrgen
         </div>
       </div>
 
+      <div className="pm-deadline-strip flex flex-wrap items-center gap-2">
+        {([
+          { k: "all", l: "Everything" },
+          { k: "over", l: "Overdue", tone: "#c53030" },
+          { k: "today", l: "Due today", tone: "#a35803" },
+          { k: "week", l: "Next 7 days" },
+          { k: "none", l: "No deadline" },
+        ] as { k: "all" | "over" | "today" | "week" | "none"; l: string; tone?: string }[]).map((f) => {
+          const active = focus === f.k;
+          return (
+            <button key={f.k} type="button" aria-pressed={active} onClick={() => setFocus(f.k)}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${active ? "border-[#f59a2b] bg-[#f59a2b] text-white" : "border-[#d8dde2] bg-white text-[#1f2630] hover:border-[#f59a2b]"}`}>
+              {f.l}
+              <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${active ? "bg-white/25 text-white" : "bg-[#f1f3f5] text-[#5e5e5e]"}`} style={!active && f.tone ? { color: f.tone } : undefined}>{counts[f.k]}</span>
+            </button>
+          );
+        })}
+        {focus !== "all" && (
+          <button type="button" onClick={() => setFocus("all")} className="ml-0.5 text-[11px] font-medium text-[#5e5e5e] underline decoration-dotted underline-offset-2 hover:text-[#1f2630]">Clear filter</button>
+        )}
+        <span className="ml-auto hidden text-[11px] text-[#5e5e5e] sm:block">Board runs in deadline order · overdue first, then soonest</span>
+      </div>
+
       <div className={`pm-boardwrap grid gap-4 ${isNatB ? "md:grid-cols-2 xl:gap-5" : "md:grid-cols-3"}`}>
         {COLUMNS.filter((col) => !(isNatB && col.key === "done")).map((col) => {
           const list = colCards(col.key);
@@ -2883,8 +2935,8 @@ export function Board({ p, viewer, act, go, autoAdd, onAutoAddDone, autoAddUrgen
                 </div>
               </div>
 
-              {composer === col.key && <AddComposer col={col.key} startImportant={urgentStart} onCancel={() => setComposer(null)} onSubmit={async (title, notes, files, important) => {
-                const r = await act({ type: "cardAdd", title, notes, status: col.key, actor: viewer, important: !!important }, important ? "Important task added" : "Task added");
+              {composer === col.key && <AddComposer col={col.key} startImportant={urgentStart} onCancel={() => setComposer(null)} onSubmit={async (title, notes, files, important, due) => {
+                const r = await act({ type: "cardAdd", title, notes, status: col.key, actor: viewer, important: !!important, due_date: due || undefined }, important ? "Important task added" : "Task added");
                 if (r?.id && files.length) await act({ type: "cardFiles", id: r.id, files, actor: viewer }, "File attached to task");
                 if (r) setComposer(null);
                 return r;
@@ -2896,7 +2948,7 @@ export function Board({ p, viewer, act, go, autoAdd, onAutoAddDone, autoAddUrgen
                 </button>
               ) : (
               <div className="space-y-2.5">
-                {list.length === 0 && composer !== col.key && <p className="rounded-xl border border-dashed border-[#d5dade] px-3 py-6 text-center text-xs text-[#5e5e5e]">Nothing here yet</p>}
+                {list.length === 0 && composer !== col.key && <p className="rounded-xl border border-dashed border-[#d5dade] px-3 py-6 text-center text-xs text-[#5e5e5e]">{focus === "all" ? "Nothing here yet" : "Nothing in this view"}</p>}
                 {list.map((c: Any) => (
                   <div key={c.id}
                     draggable
@@ -2983,8 +3035,8 @@ export function Board({ p, viewer, act, go, autoAdd, onAutoAddDone, autoAddUrgen
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent className="max-w-md">
           {editing && (
-            <EditCard card={editing} onSave={async (title, notes) => {
-              const r = await act({ type: "cardEdit", id: editing.id, title, notes, actor: viewer }, "Task updated");
+            <EditCard card={editing} onSave={async (title, notes, due) => {
+              const r = await act({ type: "cardEdit", id: editing.id, title, notes, actor: viewer, due_date: due || null }, "Task updated");
               if (r) setEditing(null);
             }} onDelete={async () => {
               const r = await act({ type: "cardDelete", id: editing.id, actor: viewer }, "Task removed");
@@ -3006,12 +3058,13 @@ function IconBtn({ children, label, onClick, disabled, danger }: { children: Any
   );
 }
 
-function AddComposer({ col, onSubmit, onCancel, startImportant }: { col: string; onSubmit: (title: string, notes: string, files: Any[], important: boolean) => Promise<Any | null>; onCancel: () => void; startImportant?: boolean }) {
+function AddComposer({ col, onSubmit, onCancel, startImportant }: { col: string; onSubmit: (title: string, notes: string, files: Any[], important: boolean, due: string) => Promise<Any | null>; onCancel: () => void; startImportant?: boolean }) {
   const [title, setTitle] = useState("");
   const [notes, setNotes] = useState("");
   const [files, setFiles] = useState<Any[]>([]);
   const [important, setImportant] = useState(!!startImportant);
   const [assign, setAssign] = useState("");
+  const [due, setDue] = useState("");
   const [busy, setBusy] = useState(false);
   const readFile = (f: File) => new Promise<Any>((res) => { const r = new FileReader(); r.onload = () => res({ name: f.name, dataUri: String(r.result) }); r.onerror = () => res(null); r.readAsDataURL(f); });
   return (
@@ -3022,10 +3075,10 @@ function AddComposer({ col, onSubmit, onCancel, startImportant }: { col: string;
       setBusy(true);
       const read = await Promise.all(files.map(readFile));
       const clean = read.filter(Boolean);
-      const r = await onSubmit(title.trim(), withAssign(assign, notes.trim()), clean, important);
+      const r = await onSubmit(title.trim(), withAssign(assign, notes.trim()), clean, important, due);
       setBusy(false); if (!r) return;
       setTitle(""); setNotes(""); setFiles([]);
-      setImportant(false); setAssign("");
+      setImportant(false); setAssign(""); setDue("");
     }}>
       <Input autoFocus placeholder="Task title" value={title} onChange={(e) => setTitle(e.target.value)} className="h-9" />
       <Textarea placeholder="Details (optional)" value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} className="mt-2 text-sm" />
@@ -3033,14 +3086,20 @@ function AddComposer({ col, onSubmit, onCancel, startImportant }: { col: string;
         <span className={`pm-urgent-box ${important ? "on" : ""}`}><Flag className="h-3 w-3" /></span>
         <span className="text-xs font-medium">Mark as important · jumps to the top</span>
       </button>
-      <div className="mt-2 space-y-1.5">
-        <Label>Assign to</Label>
-        <select value={assign} onChange={(e) => setAssign(e.target.value)} className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm">
-          <option value="">Unassigned</option>
-          <option value="Sara">Sara</option>
-          <option value="Natalie">Natalie</option>
-          <option value="Jermaine">Jermaine</option>
-        </select>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <div className="space-y-1.5">
+          <Label>Assign to</Label>
+          <select value={assign} onChange={(e) => setAssign(e.target.value)} className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm">
+            <option value="">Unassigned</option>
+            <option value="Sara">Sara</option>
+            <option value="Natalie">Natalie</option>
+            <option value="Jermaine">Jermaine</option>
+          </select>
+        </div>
+        <div className="space-y-1.5">
+          <Label>Deadline</Label>
+          <Input type="date" value={due} onChange={(e) => setDue(e.target.value)} className="h-9" />
+        </div>
       </div>
       <div className="mt-2">
         <input type="file" multiple className="hidden" id={`taskfile-${col}`} onChange={(e) => { setFiles((prev) => [...prev, ...Array.from(e.target.files ?? [])].slice(0, 3)); if (e.target) e.target.value = ""; }} />
@@ -3061,11 +3120,12 @@ function AddComposer({ col, onSubmit, onCancel, startImportant }: { col: string;
   );
 }
 
-function EditCard({ card, onSave, onDelete }: { card: Any; onSave: (title: string, notes: string) => Promise<Any | null>; onDelete: () => Promise<Any | null> }) {
+function EditCard({ card, onSave, onDelete }: { card: Any; onSave: (title: string, notes: string, due: string) => Promise<Any | null>; onDelete: () => Promise<Any | null> }) {
   const [title, setTitle] = useState(card.title ?? "");
   const _sp = splitAssign(card.notes);
   const [notes, setNotes] = useState(_sp.rest);
   const [assign, setAssign] = useState(_sp.who);
+  const [due, setDue] = useState(String(card.due_date ?? "").slice(0, 10));
   const [confirm, setConfirm] = useState(false);
   return (
     <div>
@@ -3073,18 +3133,24 @@ function EditCard({ card, onSave, onDelete }: { card: Any; onSave: (title: strin
       <div className="mt-4 space-y-3">
         <div className="space-y-1.5"><Label>Title</Label><Input value={title} onChange={(e) => setTitle(e.target.value)} /></div>
         <div className="space-y-1.5"><Label>Details</Label><Textarea rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
-        <div className="space-y-1.5">
-          <Label>Assign to</Label>
-          <select value={assign} onChange={(e) => setAssign(e.target.value)} className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm">
-            <option value="">Unassigned</option>
-            <option value="Sara">Sara</option>
-            <option value="Natalie">Natalie</option>
-          </select>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1.5">
+            <Label>Assign to</Label>
+            <select value={assign} onChange={(e) => setAssign(e.target.value)} className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm">
+              <option value="">Unassigned</option>
+              <option value="Sara">Sara</option>
+              <option value="Natalie">Natalie</option>
+            </select>
+          </div>
+          <div className="space-y-1.5">
+            <Label>Deadline</Label>
+            <Input type="date" value={due} onChange={(e) => setDue(e.target.value)} className="h-9" />
+          </div>
         </div>
       </div>
       <div className="mt-5 flex items-center justify-between gap-2">
         <Button type="button" variant="ghost" className="text-destructive hover:bg-destructive/10" onClick={async () => { if (!confirm) { setConfirm(true); setTimeout(() => setConfirm(false), 2600); return; } await onDelete(); }}>{confirm ? "Really delete?" : "Delete"}</Button>
-        <Button type="button" className="pm-btn" onClick={async () => { if (!title.trim()) { toast.error("Title can't be empty."); return; } await onSave(title.trim(), withAssign(assign, notes.trim())); }}>Save changes</Button>
+        <Button type="button" className="pm-btn" onClick={async () => { if (!title.trim()) { toast.error("Title can't be empty."); return; } await onSave(title.trim(), withAssign(assign, notes.trim()), due); }}>Save changes</Button>
       </div>
     </div>
   );
