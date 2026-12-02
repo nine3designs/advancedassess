@@ -21,7 +21,7 @@ type Any = any;
 const COLUMNS = [
   { key: "done", label: "Finished" },
   { key: "doing", label: "In-Progress" },
-  { key: "todo", label: "Overdue" },
+  { key: "todo", label: "To Do" },
 ] as const;
 type ColKey = (typeof COLUMNS)[number]["key"];
 
