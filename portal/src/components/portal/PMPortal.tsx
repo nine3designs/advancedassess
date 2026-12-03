@@ -464,35 +464,44 @@ export const PM_STYLES = `
 .pm .pm-bcols > section { scroll-snap-align: start; flex: 0 0 88%; max-width: 88%; }
 @media (min-width: 640px) { .pm .pm-bcols > section { flex: 0 0 64%; max-width: 64%; } }
 @media (min-width: 1024px) { .pm .pm-bcols { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 1rem; overflow: visible; } .pm .pm-bcols > section { flex: none; max-width: none; } }
-.pm .pm-bcol { background: rgba(255,255,255,.42); backdrop-filter: blur(16px) saturate(1.3); -webkit-backdrop-filter: blur(16px) saturate(1.3); border: 1px solid rgba(255,255,255,.78); border-radius: 1.15rem; padding: .75rem; box-shadow: 0 10px 30px rgba(13,28,52,.08), inset 0 1px 0 rgba(255,255,255,.6); min-height: 7rem; }
-.pm .pm-bcol.drop { outline: 2px dashed var(--pm-orange); outline-offset: 3px; background: rgba(255,255,255,.62); }
+.pm .pm-bshell { border-radius: 1.5rem; padding: .85rem; background: linear-gradient(150deg, #0b1a2e 0%, #142d4a 48%, #1d3d60 100%); box-shadow: 0 18px 44px rgba(11,26,46,.34); }
+@media (min-width: 768px) { .pm .pm-bshell { padding: 1.15rem; } }
+.pm .pm-bcol { background: rgba(255,255,255,.07); backdrop-filter: blur(16px) saturate(1.25); -webkit-backdrop-filter: blur(16px) saturate(1.25); border: 1px solid rgba(255,255,255,.14); border-radius: 1.15rem; padding: .75rem; box-shadow: inset 0 1px 0 rgba(255,255,255,.12); min-height: 7rem; }
+.pm .pm-bcol.drop { outline: 2px dashed var(--pm-orange); outline-offset: 3px; background: rgba(255,255,255,.13); }
 .pm .pm-bcolhead { display: flex; align-items: center; gap: .45rem; padding: 0 .15rem .6rem; }
-.pm .pm-bcolhead h3 { font-size: .74rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #22303f; }
+.pm .pm-bcolhead h3 { font-size: .74rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: rgba(255,255,255,.92); }
 .pm .pm-bdot { width: .55rem; height: .55rem; border-radius: 999px; flex: none; }
-.pm .pm-bcount { min-width: 1.45rem; text-align: center; border-radius: 999px; background: rgba(13,28,52,.08); color: #33475b; font-size: .68rem; font-weight: 700; padding: .1rem .4rem; }
-.pm .pm-badd { margin-left: auto; display: inline-flex; align-items: center; justify-content: center; width: 1.85rem; height: 1.85rem; border-radius: 999px; background: rgba(255,255,255,.75); border: 1px solid rgba(13,28,52,.08); color: #33475b; transition: background .15s ease, color .15s ease, border-color .15s ease; }
+.pm .pm-bcount { min-width: 1.45rem; text-align: center; border-radius: 999px; background: rgba(255,255,255,.14); color: rgba(255,255,255,.9); font-size: .68rem; font-weight: 700; padding: .1rem .4rem; }
+.pm .pm-badd { margin-left: auto; display: inline-flex; align-items: center; justify-content: center; width: 1.85rem; height: 1.85rem; border-radius: 999px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2); color: rgba(255,255,255,.9); transition: background .15s ease, color .15s ease, border-color .15s ease; }
 .pm .pm-badd:hover { background: var(--pm-orange); border-color: var(--pm-orange); color: #3d2400; }
-.pm .pm-bcard { position: relative; border-radius: .9rem; background: rgba(255,255,255,.85); border: 1px solid rgba(255,255,255,.92); box-shadow: 0 1px 2px rgba(13,28,52,.06), 0 8px 18px rgba(13,28,52,.06); padding: .65rem .7rem; transition: box-shadow .18s ease, background .18s ease, opacity .15s ease; cursor: grab; }
-.pm .pm-bcard:hover { background: #fff; box-shadow: 0 12px 26px rgba(13,28,52,.12); }
+.pm .pm-bcard { position: relative; border-radius: .9rem; background: rgba(255,255,255,.10); border: 1px solid rgba(255,255,255,.16); box-shadow: 0 2px 8px rgba(4,12,24,.22); padding: .65rem .7rem; transition: box-shadow .18s ease, background .18s ease, opacity .15s ease; cursor: grab; }
+.pm .pm-bcard:hover { background: rgba(255,255,255,.16); box-shadow: 0 10px 24px rgba(4,12,24,.32); }
 .pm .pm-bcard:active { cursor: grabbing; }
-.pm .pm-bcard.important { background: linear-gradient(180deg, #fff8ef 0%, #fff 70%); border-color: rgba(245,154,43,.35); }
-.pm .pm-bcard.open { background: #fff; box-shadow: 0 14px 34px rgba(13,28,52,.14); cursor: default; }
+.pm .pm-bcard.important { background: linear-gradient(160deg, rgba(245,154,43,.20) 0%, rgba(255,255,255,.09) 70%); border-color: rgba(245,154,43,.42); }
+.pm .pm-bcard.open { background: rgba(255,255,255,.18); box-shadow: 0 14px 34px rgba(4,12,24,.36); cursor: default; }
 .pm .pm-bcard.ghosting { opacity: .55; }
-.pm .pm-bcard.done { background: rgba(255,255,255,.6); }
-.pm .pm-btitle { font-size: .875rem; font-weight: 600; line-height: 1.35; color: #152232; word-break: break-word; }
-.pm .pm-bcard.done .pm-btitle { color: #6b7480; text-decoration: line-through; }
+.pm .pm-bcard.done { background: rgba(255,255,255,.05); }
+.pm .pm-btitle { font-size: .875rem; font-weight: 600; line-height: 1.35; color: #f2f6fa; word-break: break-word; }
+.pm .pm-bcard.done .pm-btitle { color: rgba(255,255,255,.52); text-decoration: line-through; }
+.pm .pm-bnotes { color: rgba(255,255,255,.76) !important; }
 .pm .pm-bmeta { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; margin-top: .4rem; }
-.pm .pm-bchev { flex: none; width: 1.6rem; height: 1.6rem; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; color: #7a8490; background: rgba(13,28,52,.05); transition: background .15s ease, color .15s ease; }
-.pm .pm-bchev:hover { background: rgba(13,28,52,.10); color: #22303f; }
+.pm .pm-bchev { flex: none; width: 1.6rem; height: 1.6rem; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; color: rgba(255,255,255,.72); background: rgba(255,255,255,.1); transition: background .15s ease, color .15s ease; }
+.pm .pm-bchev:hover { background: rgba(255,255,255,.2); color: #fff; }
 .pm .pm-bchev svg { transition: transform .26s cubic-bezier(.4,0,.2,1); }
 .pm .pm-bcard.open .pm-bchev svg { transform: rotate(180deg); }
-.pm .pm-btick { flex: none; width: 1.5rem; height: 1.5rem; border-radius: .5rem; border: 1.5px solid #cfd5db; background: #fff; color: #a2a9b1; display: inline-flex; align-items: center; justify-content: center; transition: background .15s ease, color .15s ease, border-color .15s ease, transform .12s ease; }
+.pm .pm-btick { flex: none; width: 1.5rem; height: 1.5rem; border-radius: .5rem; border: 1.5px solid rgba(255,255,255,.28); background: rgba(255,255,255,.10); color: rgba(255,255,255,.7); display: inline-flex; align-items: center; justify-content: center; transition: background .15s ease, color .15s ease, border-color .15s ease, transform .12s ease; }
 .pm .pm-btick:hover { background: #2e9e5b; border-color: #2e9e5b; color: #fff; }
 .pm .pm-btick:active { transform: scale(.94); }
 .pm .pm-bmore { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .3s cubic-bezier(.4,0,.2,1), opacity .22s ease; }
 .pm .pm-bmore > div { overflow: hidden; min-height: 0; }
 .pm .pm-bcard.open .pm-bmore { grid-template-rows: 1fr; opacity: 1; }
-.pm .pm-bactions { display: flex; align-items: center; gap: .2rem; margin-top: .55rem; padding-top: .5rem; border-top: 1px solid rgba(13,28,52,.08); }
+.pm .pm-bactions { display: flex; align-items: center; gap: .2rem; margin-top: .55rem; padding-top: .5rem; border-top: 1px solid rgba(255,255,255,.12); }
+.pm .pm-bactions button { color: rgba(255,255,255,.72) !important; }
+.pm .pm-bactions button:hover { background: rgba(255,255,255,.16) !important; color: #fff !important; }
+.pm .pm-bempty { border: 1px dashed rgba(255,255,255,.24) !important; background: rgba(255,255,255,.05) !important; color: rgba(255,255,255,.6) !important; }
+.pm .pm-bempty:hover { border-color: var(--pm-orange) !important; color: #fff !important; }
+.pm .pm-bassign { background: rgba(255,255,255,.13) !important; color: rgba(255,255,255,.85) !important; }
+.pm .pm-bassign:hover { background: rgba(255,255,255,.22) !important; }
 @media (max-width: 640px) {
   .pm .pm-btick { width: 2.3rem; height: 2.3rem; }
   .pm .pm-bchev { width: 2.1rem; height: 2.1rem; }
@@ -3211,10 +3220,10 @@ export function Board({ p, viewer, act, go, autoAdd, onAutoAddDone, autoAddUrgen
           <div className="min-w-0 flex-1 cursor-pointer" onClick={() => setOpenId(isOpen ? null : c.id)}>
             <p className="pm-btitle">{c.title}</p>
             <div className="pm-bmeta">
-              {sp.who ? <AssignChip who={sp.who} /> : <span className="pm-chip flex-none" style={{ background: "rgba(13,28,52,.05)", color: "#6b7480" }}>Unassigned</span>}
+              {sp.who ? <AssignChip who={sp.who} /> : <span className="pm-chip pm-bassign flex-none">Unassigned</span>}
               {dueChip(c)}
               {c.important ? <span className="pm-chip flex-none" style={{ background: "rgba(229,72,77,.12)", color: "#c53030" }}><Flag className="h-3 w-3" />Priority</span> : null}
-              {Array.isArray(c.files) && c.files.length > 0 ? <span className="pm-chip flex-none" style={{ background: "rgba(13,28,52,.06)", color: "#33475b" }}><Paperclip className="h-3 w-3" />{c.files.length}</span> : null}
+              {Array.isArray(c.files) && c.files.length > 0 ? <span className="pm-chip pm-bassign flex-none"><Paperclip className="h-3 w-3" />{c.files.length}</span> : null}
             </div>
           </div>
           <button type="button" aria-label={isOpen ? "Hide details" : "Show details"} aria-expanded={isOpen} className="pm-bchev" onClick={(e) => { e.stopPropagation(); setOpenId(isOpen ? null : c.id); }}>
@@ -3223,7 +3232,7 @@ export function Board({ p, viewer, act, go, autoAdd, onAutoAddDone, autoAddUrgen
         </div>
         <div className="pm-bmore" onClick={(e) => e.stopPropagation()}>
           <div>
-            {sp.rest ? <p className="mt-2.5 whitespace-pre-wrap break-words text-xs leading-relaxed text-[#4c5864]">{sp.rest}</p> : null}
+            {sp.rest ? <p className="pm-bnotes mt-2.5 whitespace-pre-wrap break-words text-xs leading-relaxed">{sp.rest}</p> : null}
             {Array.isArray(c.files) && c.files.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {(c.files as Any[]).map((f: Any, kk: number) => (
@@ -3235,10 +3244,10 @@ export function Board({ p, viewer, act, go, autoAdd, onAutoAddDone, autoAddUrgen
               <span className="text-[10px] font-semibold uppercase tracking-wide text-[#64707d]">Assignee</span>
               {["Sara", "Jermaine", "Natalie"].map((w: string) => (
                 <button key={w} type="button" onClick={() => push(c, { notes: withAssign(w, sp.rest) }, `Assigned to ${w}`)}
-                  className={`pm-chip transition-colors ${sp.who.toLowerCase() === w.toLowerCase() ? "ring-1 ring-[#0d1c34]/30" : ""}`}
-                  style={sp.who.toLowerCase() === w.toLowerCase() ? (w === "Jermaine" ? { background: "#e2e6f0", color: "#28345c" } : w === "Sara" ? { background: "#fbe3ef", color: "#b23a74" } : { background: "#e2edfa", color: "#28598f" }) : { background: "rgba(255,255,255,.7)", color: "#64707d" }}>{w}</button>
+                  className={`pm-chip transition-colors ${sp.who.toLowerCase() === w.toLowerCase() ? "ring-1 ring-white/40" : "pm-bassign"}`}
+                  style={sp.who.toLowerCase() === w.toLowerCase() ? (w === "Jermaine" ? { background: "#e2e6f0", color: "#28345c" } : w === "Sara" ? { background: "#fbe3ef", color: "#b23a74" } : { background: "#e2edfa", color: "#28598f" }) : undefined}>{w}</button>
               ))}
-              {sp.who ? <button type="button" onClick={() => push(c, { notes: withAssign("", sp.rest) }, "Assignment cleared")} className="pm-chip" style={{ background: "rgba(255,255,255,.7)", color: "#64707d" }}>Clear</button> : null}
+              {sp.who ? <button type="button" onClick={() => push(c, { notes: withAssign("", sp.rest) }, "Assignment cleared")} className="pm-chip pm-bassign">Clear</button> : null}
             </div>
             <div className="pm-bactions">
               <IconBtn label="Move left" onClick={() => nudge(c, -1)} disabled={c.status === "todo"}><ArrowLeft className="h-3.5 w-3.5" /></IconBtn>
@@ -3292,8 +3301,7 @@ export function Board({ p, viewer, act, go, autoAdd, onAutoAddDone, autoAddUrgen
         )}
       </div>
 
-      <div className="pm-glasswrap">
-        <div className="pm-glass p-2.5 sm:p-4">
+      <div className="pm-bshell">
           <div className="pm-bcols">
             {COLUMNS.map((col) => {
               const list = colCards(col.key);
@@ -3317,14 +3325,14 @@ export function Board({ p, viewer, act, go, autoAdd, onAutoAddDone, autoAddUrgen
                     return r;
                   }} />}
                   {collapsedDone ? (
-                    <button type="button" onClick={() => setDoneOpen(true)} className="w-full rounded-xl border border-dashed border-white/80 bg-white/45 px-3 py-5 text-center text-xs font-medium text-[#5e5e5e] transition-colors hover:border-[#f59a2b] hover:text-[#a35803]">
+                    <button type="button" onClick={() => setDoneOpen(true)} className="pm-bempty w-full rounded-xl px-3 py-5 text-center text-xs font-medium transition-colors">
                       {list.length} completed {list.length === 1 ? "task" : "tasks"} · tap to show
                     </button>
                   ) : (
                     <div className="space-y-2">
-                      {list.length === 0 && composer !== col.key && <p className="rounded-xl border border-dashed border-white/80 bg-white/35 px-3 py-6 text-center text-xs text-[#5e5e5e]">{focus === "all" ? "Nothing here yet" : "Nothing in this view"}</p>}
+                      {list.length === 0 && composer !== col.key && <p className="pm-bempty rounded-xl px-3 py-6 text-center text-xs">{focus === "all" ? "Nothing here yet" : "Nothing in this view"}</p>}
                       {col.key === "done" && list.length > 0 ? (
-                        <button type="button" onClick={() => setDoneOpen(false)} className="flex w-full items-center justify-between rounded-xl border border-dashed border-white/80 bg-white/40 px-3 py-2 text-xs font-medium text-[#5e5e5e] hover:text-[#1f2630]">
+                        <button type="button" onClick={() => setDoneOpen(false)} className="pm-bempty flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-medium">
                           <span>Hide completed ({list.length})</span><ChevronDown className="h-3.5 w-3.5 rotate-180" />
                         </button>
                       ) : null}
@@ -3335,7 +3343,6 @@ export function Board({ p, viewer, act, go, autoAdd, onAutoAddDone, autoAddUrgen
               );
             })}
           </div>
-        </div>
       </div>
 
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
