@@ -19,9 +19,9 @@ import { effectiveStatus, fmtDate, invoiceTotals, money, type LineItem } from "@
 type Any = any;
 
 const COLUMNS = [
-  { key: "done", label: "Finished" },
-  { key: "doing", label: "In-Progress" },
   { key: "todo", label: "To Do" },
+  { key: "doing", label: "In-Progress" },
+  { key: "done", label: "Finished" },
 ] as const;
 type ColKey = (typeof COLUMNS)[number]["key"];
 
@@ -459,6 +459,45 @@ export const PM_STYLES = `
 .pm .pm-task.important { background: #fff7ed; box-shadow: 0 1px 2px rgba(217,116,6,.10), 0 4px 14px rgba(217,116,6,.10); border-left: 4px solid var(--pm-orange); border-top-left-radius: .4rem; border-bottom-left-radius: .4rem; }
 .pm .pm-urgent-chip { display: inline-flex; align-items: center; gap: .3rem; border-radius: 999px; background: rgba(245,154,43,.16); color: #a35803; font-size: .68rem; font-weight: 700; padding: .2rem .55rem; width: fit-content; }
 .pm .pm-urgent-toggle { display: inline-flex; align-items: center; gap: .5rem; color: var(--pm-ink); }
+/* task board v2 · glass columns, expandable cards */
+.pm .pm-bcols { display: flex; gap: .8rem; overflow-x: auto; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; padding-bottom: .4rem; align-items: flex-start; }
+.pm .pm-bcols > section { scroll-snap-align: start; flex: 0 0 88%; max-width: 88%; }
+@media (min-width: 640px) { .pm .pm-bcols > section { flex: 0 0 64%; max-width: 64%; } }
+@media (min-width: 1024px) { .pm .pm-bcols { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 1rem; overflow: visible; } .pm .pm-bcols > section { flex: none; max-width: none; } }
+.pm .pm-bcol { background: rgba(255,255,255,.42); backdrop-filter: blur(16px) saturate(1.3); -webkit-backdrop-filter: blur(16px) saturate(1.3); border: 1px solid rgba(255,255,255,.78); border-radius: 1.15rem; padding: .75rem; box-shadow: 0 10px 30px rgba(13,28,52,.08), inset 0 1px 0 rgba(255,255,255,.6); min-height: 7rem; }
+.pm .pm-bcol.drop { outline: 2px dashed var(--pm-orange); outline-offset: 3px; background: rgba(255,255,255,.62); }
+.pm .pm-bcolhead { display: flex; align-items: center; gap: .45rem; padding: 0 .15rem .6rem; }
+.pm .pm-bcolhead h3 { font-size: .74rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #22303f; }
+.pm .pm-bdot { width: .55rem; height: .55rem; border-radius: 999px; flex: none; }
+.pm .pm-bcount { min-width: 1.45rem; text-align: center; border-radius: 999px; background: rgba(13,28,52,.08); color: #33475b; font-size: .68rem; font-weight: 700; padding: .1rem .4rem; }
+.pm .pm-badd { margin-left: auto; display: inline-flex; align-items: center; justify-content: center; width: 1.85rem; height: 1.85rem; border-radius: 999px; background: rgba(255,255,255,.75); border: 1px solid rgba(13,28,52,.08); color: #33475b; transition: background .15s ease, color .15s ease, border-color .15s ease; }
+.pm .pm-badd:hover { background: var(--pm-orange); border-color: var(--pm-orange); color: #3d2400; }
+.pm .pm-bcard { position: relative; border-radius: .9rem; background: rgba(255,255,255,.85); border: 1px solid rgba(255,255,255,.92); box-shadow: 0 1px 2px rgba(13,28,52,.06), 0 8px 18px rgba(13,28,52,.06); padding: .65rem .7rem; transition: box-shadow .18s ease, background .18s ease, opacity .15s ease; cursor: grab; }
+.pm .pm-bcard:hover { background: #fff; box-shadow: 0 12px 26px rgba(13,28,52,.12); }
+.pm .pm-bcard:active { cursor: grabbing; }
+.pm .pm-bcard.important { background: linear-gradient(180deg, #fff8ef 0%, #fff 70%); border-color: rgba(245,154,43,.35); }
+.pm .pm-bcard.open { background: #fff; box-shadow: 0 14px 34px rgba(13,28,52,.14); cursor: default; }
+.pm .pm-bcard.ghosting { opacity: .55; }
+.pm .pm-bcard.done { background: rgba(255,255,255,.6); }
+.pm .pm-btitle { font-size: .875rem; font-weight: 600; line-height: 1.35; color: #152232; word-break: break-word; }
+.pm .pm-bcard.done .pm-btitle { color: #6b7480; text-decoration: line-through; }
+.pm .pm-bmeta { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; margin-top: .4rem; }
+.pm .pm-bchev { flex: none; width: 1.6rem; height: 1.6rem; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; color: #7a8490; background: rgba(13,28,52,.05); transition: background .15s ease, color .15s ease; }
+.pm .pm-bchev:hover { background: rgba(13,28,52,.10); color: #22303f; }
+.pm .pm-bchev svg { transition: transform .26s cubic-bezier(.4,0,.2,1); }
+.pm .pm-bcard.open .pm-bchev svg { transform: rotate(180deg); }
+.pm .pm-btick { flex: none; width: 1.5rem; height: 1.5rem; border-radius: .5rem; border: 1.5px solid #cfd5db; background: #fff; color: #a2a9b1; display: inline-flex; align-items: center; justify-content: center; transition: background .15s ease, color .15s ease, border-color .15s ease, transform .12s ease; }
+.pm .pm-btick:hover { background: #2e9e5b; border-color: #2e9e5b; color: #fff; }
+.pm .pm-btick:active { transform: scale(.94); }
+.pm .pm-bmore { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .3s cubic-bezier(.4,0,.2,1), opacity .22s ease; }
+.pm .pm-bmore > div { overflow: hidden; min-height: 0; }
+.pm .pm-bcard.open .pm-bmore { grid-template-rows: 1fr; opacity: 1; }
+.pm .pm-bactions { display: flex; align-items: center; gap: .2rem; margin-top: .55rem; padding-top: .5rem; border-top: 1px solid rgba(13,28,52,.08); }
+@media (max-width: 640px) {
+  .pm .pm-btick { width: 2.3rem; height: 2.3rem; }
+  .pm .pm-bchev { width: 2.1rem; height: 2.1rem; }
+  .pm .pm-bactions button { width: 2.5rem !important; height: 2.5rem !important; }
+}
 .pm .pm-urgent-box { width: 1.15rem; height: 1.15rem; border-radius: .4rem; border: 1.5px solid #cfd5db; background: #fff; display: inline-flex; align-items: center; justify-content: center; color: transparent; transition: all .15s ease; flex: none; }
 .pm .pm-urgent-box.on { background: var(--pm-orange); border-color: var(--pm-orange); color: #3d2400; }
 .pm .pm-flag-on { color: var(--pm-orange-deep); fill: var(--pm-orange-deep); }
@@ -632,7 +671,7 @@ function AssignChip({ who }: { who: string }) {
   const pink = who.toLowerCase().startsWith("sara");
   return <span className="pm-chip flex-none" style={{ background: pink ? "#fbe3ef" : "#e2edfa", color: pink ? "#b23a74" : "#28598f" }}>{who}</span>;
 }
-const COL_ACCENT: Record<string, string> = { todo: "#e5484d", doing: "#f59a2b", done: "#2e9e5b" };
+const COL_ACCENT: Record<string, string> = { todo: "#f59a2b", doing: "#5b8fc7", done: "#2e9e5b" };
 
 export function AssessmentTracker({ p, act, viewer, go }: Any) {
   const prefs = (p?.client?.portal_prefs ?? {}) as Any;
@@ -3053,13 +3092,18 @@ export function Board({ p, viewer, act, go, autoAdd, onAutoAddDone, autoAddUrgen
   const [editing, setEditing] = useState<Any | null>(null);
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
   const [doneOpen, setDoneOpen] = useState(false);
-
   const [urgentStart, setUrgentStart] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [focus, setFocus] = useState<"all" | "over" | "today" | "week" | "none">("all");
+  const [pendingStatus, setPendingStatus] = useState<Record<string, string>>({});
+  const [pendingNotes, setPendingNotes] = useState<Record<string, string>>({});
+  const [hidden, setHidden] = useState<Record<string, true>>({});
   const todayKey = londonDay(new Date().toISOString());
   const weekKey = londonDay(new Date(Date.now() + 7 * 864e5).toISOString());
-  const openCards = cards.filter((c: Any) => c.status !== "done");
+  const live = cards
+    .filter((c: Any) => !hidden[c.id])
+    .map((c: Any) => (pendingStatus[c.id] || pendingNotes[c.id] ? { ...c, status: pendingStatus[c.id] ?? c.status, notes: pendingNotes[c.id] ?? c.notes } : c));
+  const openCards = live.filter((c: Any) => c.status !== "done");
   const dayOf = (c: Any) => String(c.due_date ?? "").slice(0, 10);
   const counts = {
     all: openCards.length,
@@ -3084,7 +3128,7 @@ export function Board({ p, viewer, act, go, autoAdd, onAutoAddDone, autoAddUrgen
     if (autoAddUrgent) { setComposer("todo"); setUrgentStart(true); if (onAutoAddUrgentDone) onAutoAddUrgentDone(); }
   }, [autoAddUrgent]);
 
-  const colCards = (key: string) => cards.filter((c: Any) => c.status === key && inFocus(c)).sort((a: Any, b: Any) => {
+  const colCards = (key: string) => live.filter((c: Any) => c.status === key && inFocus(c)).sort((a: Any, b: Any) => {
     const aOver = a.status !== "done" && String(a.due_date ?? "").slice(0, 10) && String(a.due_date).slice(0, 10) < todayKey ? 0 : 1;
     const bOver = b.status !== "done" && String(b.due_date ?? "").slice(0, 10) && String(b.due_date).slice(0, 10) < todayKey ? 0 : 1;
     return (aOver - bOver)
@@ -3094,40 +3138,139 @@ export function Board({ p, viewer, act, go, autoAdd, onAutoAddDone, autoAddUrgen
       || String(a.created_at).localeCompare(String(b.created_at));
   });
 
+  async function push(c: Any, patch: Any, msg: string) {
+    if (patch.status) setPendingStatus((s) => ({ ...s, [c.id]: patch.status }));
+    if (typeof patch.notes === "string") setPendingNotes((s) => ({ ...s, [c.id]: patch.notes }));
+    const r = await act({ type: "cardEdit", id: c.id, actor: viewer, ...patch }, msg);
+    setPendingStatus((s) => { const n = { ...s }; delete n[c.id]; return n; });
+    setPendingNotes((s) => { const n = { ...s }; delete n[c.id]; return n; });
+    return r;
+  }
+
+  async function removeCard(c: Any) {
+    setHidden((h) => ({ ...h, [c.id]: true }));
+    setOpenId((o) => (o === c.id ? null : o));
+    setConfirmDel(null);
+    const r = await act({ type: "cardDelete", id: c.id, actor: viewer }, "Task removed");
+    if (!r) setHidden((h) => { const n = { ...h }; delete n[c.id]; return n; });
+  }
+
   async function dropInto(status: string, beforeId?: string) {
     if (!dragId) return;
     const ids = colCards(status).filter((c: Any) => c.id !== dragId).map((c: Any) => c.id);
     const idx = beforeId ? ids.indexOf(beforeId) : ids.length;
     ids.splice(idx < 0 ? ids.length : idx, 0, dragId);
+    const card = live.find((c: Any) => c.id === dragId);
     setOverCol(null); setDragId(null);
+    if (card && card.status !== status) setPendingStatus((s) => ({ ...s, [card.id]: status }));
     await act({ type: "cardOrder", status, ids });
+    setPendingStatus((s) => { const n = { ...s }; delete n[card?.id ?? ""]; return n; });
   }
 
-  async function nudge(card: Any, dir: -1 | 1) {
+  function nudge(card: Any, dir: -1 | 1) {
     const order = COLUMNS.map((c) => c.key);
     const i = order.indexOf(card.status);
     const next = order[Math.min(order.length - 1, Math.max(0, i + dir))];
     if (!next || next === card.status) return;
-    await act({ type: "cardEdit", id: card.id, status: next, actor: viewer }, `Moved to ${COLUMNS.find((c) => c.key === next)?.label}`);
+    push(card, { status: next }, next === "done" ? "Ticked off · moved to Finished" : `Moved to ${COLUMNS.find((c) => c.key === next)?.label}`);
   }
 
-  const isNatB = viewer === "Natalie";
-  const doneCards = colCards("done");
+  const dueChip = (c: Any) => {
+    if (!c.due_date) return null;
+    const st = c.status === "done" ? "done" : dueState(c.due_date);
+    const sty = st === "over" ? { background: "rgba(197,48,48,.12)", color: "#a02222" } : st === "soon" ? { background: "rgba(245,154,43,.16)", color: "#8a5208" } : st === "done" ? { background: "rgba(13,28,52,.06)", color: "#5e5e5e" } : { background: "rgba(13,28,52,.07)", color: "#33475b" };
+    return <span className="pm-chip flex-none" style={sty}><CalendarDays className="h-3 w-3" />{st === "over" ? "Overdue" : `Due ${fmtDue(c.due_date)}`}</span>;
+  };
+
+  const cardEl = (c: Any, colKey: string) => {
+    const sp = splitAssign(c.notes);
+    const isOpen = openId === c.id;
+    const over = c.status !== "done" && c.due_date && dueState(c.due_date) === "over";
+    const busy = !!pendingStatus[c.id];
+    return (
+      <article key={c.id}
+        draggable
+        onDragStart={() => setDragId(c.id)}
+        onDragEnd={() => { setDragId(null); setOverCol(null); }}
+        onDragOver={(e) => { if (dragId && dragId !== c.id) e.preventDefault(); }}
+        onDrop={(e) => { e.preventDefault(); e.stopPropagation(); dropInto(colKey, c.id); }}
+        className={`pm-bcard ${isOpen ? "open" : ""} ${c.important ? "important" : ""} ${c.status === "done" ? "done" : ""} ${dragId === c.id || busy ? "ghosting" : ""}`}
+        style={c.important || over ? { borderLeft: "3px solid #e5484d" } : undefined}>
+        <div className="flex items-start gap-2">
+          {c.status !== "done" ? (
+            <button type="button" aria-label="Mark complete" title="Mark complete" className="pm-btick"
+              onClick={(e) => { e.stopPropagation(); setOpenId(null); push(c, { status: "done" }, "Ticked off · moved to Finished"); }}>
+              <Check className="h-3.5 w-3.5" />
+            </button>
+          ) : (
+            <button type="button" aria-label="Reopen task" title="Reopen task" className="pm-btick"
+              onClick={(e) => { e.stopPropagation(); push(c, { status: "doing" }, "Reopened · moved to In-Progress"); }}>
+              <ArrowLeft className="h-3.5 w-3.5" />
+            </button>
+          )}
+          <div className="min-w-0 flex-1 cursor-pointer" onClick={() => setOpenId(isOpen ? null : c.id)}>
+            <p className="pm-btitle">{c.title}</p>
+            <div className="pm-bmeta">
+              {sp.who ? <AssignChip who={sp.who} /> : <span className="pm-chip flex-none" style={{ background: "rgba(13,28,52,.05)", color: "#6b7480" }}>Unassigned</span>}
+              {dueChip(c)}
+              {c.important ? <span className="pm-chip flex-none" style={{ background: "rgba(229,72,77,.12)", color: "#c53030" }}><Flag className="h-3 w-3" />Priority</span> : null}
+              {Array.isArray(c.files) && c.files.length > 0 ? <span className="pm-chip flex-none" style={{ background: "rgba(13,28,52,.06)", color: "#33475b" }}><Paperclip className="h-3 w-3" />{c.files.length}</span> : null}
+            </div>
+          </div>
+          <button type="button" aria-label={isOpen ? "Hide details" : "Show details"} aria-expanded={isOpen} className="pm-bchev" onClick={(e) => { e.stopPropagation(); setOpenId(isOpen ? null : c.id); }}>
+            <ChevronDown className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="pm-bmore" onClick={(e) => e.stopPropagation()}>
+          <div>
+            {sp.rest ? <p className="mt-2.5 whitespace-pre-wrap break-words text-xs leading-relaxed text-[#4c5864]">{sp.rest}</p> : null}
+            {Array.isArray(c.files) && c.files.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {(c.files as Any[]).map((f: Any, kk: number) => (
+                  <button key={kk} type="button" className="pm-filechip" title={`Download ${f.name}`} onClick={async () => { const r = await act({ type: "cardFilesGet", id: c.id }); const m = (r?.files ?? []).find((x: Any) => x?.name === f.name); if (m?.dataUri) openFileHref(m.dataUri, m.name); }}><Paperclip className="h-3 w-3 flex-none" /><span className="max-w-36 truncate">{f.name}</span></button>
+                ))}
+              </div>
+            )}
+            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+              <span className="text-[10px] font-semibold uppercase tracking-wide text-[#64707d]">Assignee</span>
+              {["Sara", "Jermaine", "Natalie"].map((w: string) => (
+                <button key={w} type="button" onClick={() => push(c, { notes: withAssign(w, sp.rest) }, `Assigned to ${w}`)}
+                  className={`pm-chip transition-colors ${sp.who.toLowerCase() === w.toLowerCase() ? "ring-1 ring-[#0d1c34]/30" : ""}`}
+                  style={sp.who.toLowerCase() === w.toLowerCase() ? (w === "Jermaine" ? { background: "#e2e6f0", color: "#28345c" } : w === "Sara" ? { background: "#fbe3ef", color: "#b23a74" } : { background: "#e2edfa", color: "#28598f" }) : { background: "rgba(255,255,255,.7)", color: "#64707d" }}>{w}</button>
+              ))}
+              {sp.who ? <button type="button" onClick={() => push(c, { notes: withAssign("", sp.rest) }, "Assignment cleared")} className="pm-chip" style={{ background: "rgba(255,255,255,.7)", color: "#64707d" }}>Clear</button> : null}
+            </div>
+            <div className="pm-bactions">
+              <IconBtn label="Move left" onClick={() => nudge(c, -1)} disabled={c.status === "todo"}><ArrowLeft className="h-3.5 w-3.5" /></IconBtn>
+              <IconBtn label="Move right" onClick={() => nudge(c, 1)} disabled={c.status === "done"}><ArrowRight className="h-3.5 w-3.5" /></IconBtn>
+              <IconBtn label={c.important ? "Remove priority" : "Mark high priority"} onClick={() => push(c, { important: !c.important }, c.important ? "Priority removed" : "Marked high priority")}><Flag className={`h-3.5 w-3.5 ${c.important ? "pm-flag-on" : ""}`} /></IconBtn>
+              <IconBtn label="Edit task" onClick={() => setEditing(c)}><Pencil className="h-3.5 w-3.5" /></IconBtn>
+              <span className="ml-auto text-[10px] text-[#9aa0a6]">{c.updated_at ? relDay(c.updated_at) : ""}</span>
+              <IconBtn label="Delete task" danger={confirmDel === c.id} onClick={() => {
+                if (confirmDel === c.id) { removeCard(c); }
+                else { setConfirmDel(c.id); setTimeout(() => setConfirmDel((k2) => (k2 === c.id ? null : k2)), 2600); }
+              }}><Trash2 className="h-3.5 w-3.5" /></IconBtn>
+            </div>
+          </div>
+        </div>
+      </article>
+    );
+  };
+
   return (
-    <div className={isNatB ? "pm-navy-board space-y-4" : "space-y-4"}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold">Task board</h2>
-          <p className="pm-drag-hint mt-0.5 text-xs text-[#5e5e5e]">Drag cards between columns · or use the arrows on each card</p>
-          <p className="pm-drag-hide mt-0.5 text-xs text-[#5e5e5e]">Use the arrows on each card to move tasks</p>
+          <p className="mt-1 text-xs leading-relaxed text-[#5e5e5e]">Drag cards between columns<br />Use the arrows on each card to move tasks</p>
         </div>
-        <div className="flex flex-col items-stretch gap-2 sm:items-end">
-          <Button className="pm-btn" onClick={() => { setUrgentStart(false); setComposer("todo"); }}><Plus className="h-4 w-4" /> Add task</Button>
-          <Button className="pm-btn-orange" onClick={() => { setUrgentStart(true); setComposer("todo"); }}><Flag className="h-4 w-4" /> Add urgent task</Button>
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+          <Button className="pm-btn h-10 w-full sm:w-auto" onClick={() => { setUrgentStart(false); setComposer("todo"); }}><Plus className="h-4 w-4" /> Add task</Button>
+          <Button className="pm-btn-orange h-10 w-full sm:w-auto" onClick={() => { setUrgentStart(true); setComposer("todo"); }}><Flag className="h-4 w-4" /> Add urgent task</Button>
         </div>
       </div>
 
-      <div className="pm-deadline-strip flex flex-wrap items-center gap-2">
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
         {([
           { k: "all", l: "Everything" },
           { k: "over", l: "Overdue", tone: "#c53030" },
@@ -3138,139 +3281,61 @@ export function Board({ p, viewer, act, go, autoAdd, onAutoAddDone, autoAddUrgen
           const active = focus === f.k;
           return (
             <button key={f.k} type="button" aria-pressed={active} onClick={() => setFocus(f.k)}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${active ? "border-[#f59a2b] bg-[#f59a2b] text-white" : "border-[#d8dde2] bg-white text-[#1f2630] hover:border-[#f59a2b]"}`}>
+              className={`inline-flex flex-none items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${active ? "border-[#f59a2b] bg-[#f59a2b] text-white" : "border-[#d8dde2] bg-white text-[#1f2630] hover:border-[#f59a2b]"}`}>
               {f.l}
               <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${active ? "bg-white/25 text-white" : "bg-[#f1f3f5] text-[#5e5e5e]"}`} style={!active && f.tone ? { color: f.tone } : undefined}>{counts[f.k]}</span>
             </button>
           );
         })}
         {focus !== "all" && (
-          <button type="button" onClick={() => setFocus("all")} className="ml-0.5 text-[11px] font-medium text-[#5e5e5e] underline decoration-dotted underline-offset-2 hover:text-[#1f2630]">Clear filter</button>
+          <button type="button" onClick={() => setFocus("all")} className="ml-0.5 flex-none text-[11px] font-medium text-[#5e5e5e] underline decoration-dotted underline-offset-2 hover:text-[#1f2630]">Clear</button>
         )}
-        <span className="ml-auto hidden text-[11px] text-[#5e5e5e] sm:block">Board runs in deadline order · overdue first, then soonest</span>
       </div>
 
-      <div className={`pm-boardwrap grid gap-4 ${isNatB ? "md:grid-cols-2 xl:gap-5" : "md:grid-cols-3"}`}>
-        {COLUMNS.filter((col) => !(isNatB && col.key === "done")).map((col) => {
-          const list = colCards(col.key);
-          const isOver = overCol === col.key;
-          return (
-            <div key={col.key}
-              className={`pm-col ${isOver ? "drop" : ""}`} style={{ background: "rgba(255,255,255,.55)", backdropFilter: "blur(14px)", WebkitBackdropFilter: "blur(14px)", border: "1px solid rgba(255,255,255,.65)", borderRadius: 20, boxShadow: "0 8px 28px rgba(13,28,52,.08)" }}
-              onDragOver={(e) => { e.preventDefault(); setOverCol(col.key); }}
-              onDragLeave={() => setOverCol((c) => (c === col.key ? null : c))}
-              onDrop={(e) => { e.preventDefault(); dropInto(col.key); }}>
-              <div className="mb-3 flex items-center justify-between px-1">
-                <div className="flex items-center gap-2">
-                  <span className="pm-dot" style={{ background: COL_ACCENT[col.key] }} />
-                  <h3 className="text-sm font-semibold uppercase tracking-wide">{col.label}</h3>
-                  <span className="pm-chip">{list.length}</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  {col.key === "done" && list.length > 0 && (
-                    <button type="button" onClick={() => setDoneOpen((o) => !o)} aria-label={doneOpen ? "Hide completed tasks" : "Show completed tasks"} className="flex h-8 items-center gap-1 rounded-full bg-[#eef0f2] px-3 text-xs font-medium text-[#0d1c34] transition-colors hover:bg-[#f59a2b] hover:text-[#3d2400]">
-                      {doneOpen ? "Hide" : "Show"}<ChevronRight className={`h-3.5 w-3.5 transition-transform ${doneOpen ? "rotate-90" : ""}`} />
+      <div className="pm-glasswrap">
+        <div className="pm-glass p-2.5 sm:p-4">
+          <div className="pm-bcols">
+            {COLUMNS.map((col) => {
+              const list = colCards(col.key);
+              const isOver = overCol === col.key;
+              const collapsedDone = col.key === "done" && list.length > 0 && !doneOpen;
+              return (
+                <section key={col.key} className={`pm-bcol ${isOver ? "drop" : ""}`}
+                  onDragOver={(e) => { e.preventDefault(); setOverCol(col.key); }}
+                  onDragLeave={() => setOverCol((c) => (c === col.key ? null : c))}
+                  onDrop={(e) => { e.preventDefault(); dropInto(col.key); }}>
+                  <header className="pm-bcolhead">
+                    <span className="pm-bdot" style={{ background: COL_ACCENT[col.key] }} />
+                    <h3>{col.label}</h3>
+                    <span className="pm-bcount">{list.length}</span>
+                    <button type="button" onClick={() => setComposer(col.key)} aria-label={`Add to ${col.label}`} className="pm-badd"><Plus className="h-4 w-4" /></button>
+                  </header>
+                  {composer === col.key && <AddComposer col={col.key} startImportant={urgentStart} onCancel={() => setComposer(null)} onSubmit={async (title, notes, files, important, due) => {
+                    const r = await act({ type: "cardAdd", title, notes, status: col.key, actor: viewer, important: !!important, due_date: due || undefined }, important ? "Important task added" : "Task added");
+                    if (r?.id && files.length) await act({ type: "cardFiles", id: r.id, files, actor: viewer }, "File attached to task");
+                    if (r) setComposer(null);
+                    return r;
+                  }} />}
+                  {collapsedDone ? (
+                    <button type="button" onClick={() => setDoneOpen(true)} className="w-full rounded-xl border border-dashed border-white/80 bg-white/45 px-3 py-5 text-center text-xs font-medium text-[#5e5e5e] transition-colors hover:border-[#f59a2b] hover:text-[#a35803]">
+                      {list.length} completed {list.length === 1 ? "task" : "tasks"} · tap to show
                     </button>
+                  ) : (
+                    <div className="space-y-2">
+                      {list.length === 0 && composer !== col.key && <p className="rounded-xl border border-dashed border-white/80 bg-white/35 px-3 py-6 text-center text-xs text-[#5e5e5e]">{focus === "all" ? "Nothing here yet" : "Nothing in this view"}</p>}
+                      {col.key === "done" && list.length > 0 ? (
+                        <button type="button" onClick={() => setDoneOpen(false)} className="flex w-full items-center justify-between rounded-xl border border-dashed border-white/80 bg-white/40 px-3 py-2 text-xs font-medium text-[#5e5e5e] hover:text-[#1f2630]">
+                          <span>Hide completed ({list.length})</span><ChevronDown className="h-3.5 w-3.5 rotate-180" />
+                        </button>
+                      ) : null}
+                      {list.map((c: Any) => cardEl(c, col.key))}
+                    </div>
                   )}
-                  <button type="button" onClick={() => setComposer(col.key)} aria-label={`Add to ${col.label}`} className="flex h-8 w-8 items-center justify-center rounded-full bg-[#eef0f2] text-[#0d1c34] transition-colors hover:bg-[#f59a2b] hover:text-[#3d2400]"><Plus className="h-4 w-4" /></button>
-                </div>
-              </div>
-
-              {composer === col.key && <AddComposer col={col.key} startImportant={urgentStart} onCancel={() => setComposer(null)} onSubmit={async (title, notes, files, important, due) => {
-                const r = await act({ type: "cardAdd", title, notes, status: col.key, actor: viewer, important: !!important, due_date: due || undefined }, important ? "Important task added" : "Task added");
-                if (r?.id && files.length) await act({ type: "cardFiles", id: r.id, files, actor: viewer }, "File attached to task");
-                if (r) setComposer(null);
-                return r;
-              }} />}
-
-              {col.key === "done" && list.length > 0 && !doneOpen ? (
-                <button type="button" onClick={() => setDoneOpen(true)} className="w-full rounded-xl border border-dashed border-[#d5dade] px-3 py-5 text-center text-xs text-[#5e5e5e] transition-colors hover:border-[#f59a2b] hover:text-[#a35803]">
-                  {list.length} completed {list.length === 1 ? "task" : "tasks"} · tap to show
-                </button>
-              ) : (
-              <div className="space-y-2.5">
-                {list.length === 0 && composer !== col.key && <p className="rounded-xl border border-dashed border-[#d5dade] px-3 py-6 text-center text-xs text-[#5e5e5e]">{focus === "all" ? "Nothing here yet" : "Nothing in this view"}</p>}
-                {list.map((c: Any) => (
-                  <div key={c.id}
-                    draggable
-                    onDragStart={() => setDragId(c.id)}
-                    onDragEnd={() => { setDragId(null); setOverCol(null); }}
-                    onDragOver={(e) => { if (dragId && dragId !== c.id) e.preventDefault(); }}
-                    onDrop={(e) => { e.preventDefault(); e.stopPropagation(); dropInto(col.key, c.id); }}
-                    onClick={() => setOpenId((o) => (o === c.id ? null : c.id))}
-                    className={`pm-task cursor-grab p-3.5 active:cursor-grabbing ${openId === c.id ? "open" : ""} ${dragId === c.id ? "opacity-50" : ""} ${c.important ? "important" : ""}`} style={{ borderLeft: `4px solid ${c.important || (c.status !== "done" && c.due_date && dueState(c.due_date) === "over") ? "#e5484d" : c.status === "done" ? "#2e9e5b" : c.status === "doing" ? "#8fb8d8" : "#f59a2b"}` }}>
-                    <div className={`flex items-start justify-between gap-2 ${openId === c.id ? "" : ""}`}>
-                      <p className={`text-sm font-medium leading-snug ${c.status === "done" ? "text-[#5e5e5e] line-through" : ""}`}>{c.title}</p>
-                      <AssignChip who={splitAssign(c.notes).who} />
-                    </div>
-                    <div className="mt-2 flex items-center gap-2">
-                      <span className={`pm-chip ${c.important ? "orange" : ""} flex-none`} style={c.important ? { background: "rgba(229,72,77,.12)", color: "#c53030" } : { background: "rgba(13,28,52,.07)", color: "#0d1c34" }}>
-                        {c.important ? <><Flag className="h-3 w-3" /> High priority</> : <><Circle className="h-2.5 w-2.5" /> Normal</>}
-                      </span>
-                      <span className="ml-auto text-[10px] font-medium text-[#9aa0a6]">{c.status === "done" ? "100%" : c.status === "doing" ? "50%" : "0%"}</span>
-                    </div>
-                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/80">
-                      <span className="block h-full rounded-full transition-all" style={{ width: c.status === "done" ? "100%" : c.status === "doing" ? "50%" : "8%", background: c.status === "done" ? "#2e9e5b" : c.status === "doing" ? "#f59a2b" : "#c9ced6" }} />
-                    </div>
-                    <div className={`pm-task-more ${openId === c.id ? "open" : ""}`} onClick={(e) => e.stopPropagation()}>
-                      <div>
-                        <div className="pt-2.5">
-                          {c.important ? <span className="pm-urgent-chip"><Flag className="h-3 w-3" /> Important</span> : null}
-                          {c.status !== "done" && c.due_date && dueState(c.due_date) === "over" ? <span className="pm-urgent-chip" style={{ background: "#fdecec", color: "#c53030" }}><CalendarDays className="h-3 w-3" /> Overdue</span> : null}
-                          {c.status !== "done" && c.due_date && dueState(c.due_date) !== "over" ? <span className="pm-chip"><CalendarDays className="h-3 w-3" /> Due {fmtDue(c.due_date)}</span> : null}
-                          {splitAssign(c.notes).rest ? <p className="mt-2 whitespace-pre-wrap break-words text-xs leading-relaxed text-[#5e5e5e]">{splitAssign(c.notes).rest}</p> : null}
-                          {Array.isArray(c.files) && c.files.length > 0 && (
-                            <div className="mt-2 flex flex-wrap gap-1.5">
-                              {(c.files as Any[]).map((f: Any, kk: number) => (
-                                <button key={kk} type="button" className="pm-filechip" title={`Download ${f.name}`} onClick={async () => { const r = await act({ type: "cardFilesGet", id: c.id }); const m = (r?.files ?? []).find((x: Any) => x?.name === f.name); if (m?.dataUri) openFileHref(m.dataUri, m.name); }}><Paperclip className="h-3 w-3 flex-none" /><span className="max-w-36 truncate">{f.name}</span></button>
-                              ))}
-                            </div>
-                          )}
-                          <div className="pm-taskactions mt-3 flex items-center gap-1 border-t border-[#e6e8ea] pt-2.5">
-                            {c.status !== "done" && (
-                              <button type="button" aria-label="Tick off · mark completed" title="Tick off · mark completed" className="pm-tickbtn" onClick={() => act({ type: "cardEdit", id: c.id, status: "done", actor: viewer }, "Ticked off · moved to Completed")}><Check className="h-3.5 w-3.5" /></button>
-                            )}
-                            <IconBtn label="Move left" onClick={() => nudge(c, -1)} disabled={c.status === "todo"}><ArrowLeft className="h-3.5 w-3.5" /></IconBtn>
-                            <IconBtn label="Move right" onClick={() => nudge(c, 1)} disabled={c.status === "done"}><ArrowRight className="h-3.5 w-3.5" /></IconBtn>
-                            <IconBtn label={c.important ? "Remove important flag" : "Mark as important"} onClick={() => act({ type: "cardEdit", id: c.id, important: !c.important, actor: viewer }, c.important ? "Important flag removed" : "Marked as important")}><Flag className={`h-3.5 w-3.5 ${c.important ? "pm-flag-on" : ""}`} /></IconBtn>
-                            <IconBtn label="Edit task" onClick={() => setEditing(c)}><Pencil className="h-3.5 w-3.5" /></IconBtn>
-                            <span className="ml-auto text-[10px] text-[#9aa0a6]">{c.updated_at ? relDay(c.updated_at) : ""}</span>
-                            <IconBtn label="Delete task" danger={confirmDel === c.id} onClick={() => {
-                              if (confirmDel === c.id) { act({ type: "cardDelete", id: c.id, actor: viewer }, "Task removed"); setConfirmDel(null); }
-                              else { setConfirmDel(c.id); setTimeout(() => setConfirmDel((k2) => (k2 === c.id ? null : k2)), 2600); }
-                            }}><Trash2 className="h-3.5 w-3.5" /></IconBtn>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              )}
-              {isNatB && col.key === "doing" && doneCards.length > 0 && (doneOpen ? (
-                <div className="mt-3 space-y-2.5">
-                  <button type="button" onClick={() => setDoneOpen(false)} className="flex w-full items-center justify-between rounded-xl border border-dashed border-white/40 px-3 py-2.5 text-xs font-medium text-white/80 hover:border-white/70 hover:text-white"><span>Hide completed ({doneCards.length})</span><ChevronRight className="h-3.5 w-3.5 rotate-90" /></button>
-                  {doneCards.map((dc: Any) => (
-                    <div key={dc.id} className="p-3" style={{ background: "rgba(255,255,255,.1)", border: "1px solid rgba(255,255,255,.2)", borderRadius: 14, backdropFilter: "blur(8px)" }}>
-                      <div className="flex items-start justify-between gap-2">
-                        <p className="min-w-0 flex-1 text-sm font-medium leading-snug text-white/85 line-through">{dc.title}</p>
-                        <AssignChip who={splitAssign(dc.notes).who} />
-                      </div>
-                      <div className="mt-2 flex items-center">
-                        <span className="text-[10px] text-white/50">{dc.updated_at ? relDay(dc.updated_at) : ""}</span>
-                        <button type="button" onClick={(e) => { e.stopPropagation(); act({ type: "cardEdit", id: dc.id, status: "doing", actor: viewer }, "Moved back to In-Progress"); }} className="ml-auto flex h-7 items-center gap-1 rounded-full bg-white/15 px-2.5 text-[11px] font-medium text-white hover:bg-white/25"><ArrowLeft className="h-3 w-3" /> Move back</button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <button type="button" onClick={() => setDoneOpen(true)} className="mt-3 w-full rounded-xl border border-dashed border-white/40 px-3 py-4 text-center text-xs font-medium text-white/80 transition-colors hover:border-white/70 hover:text-white">
-                  {doneCards.length} completed {doneCards.length === 1 ? "task" : "tasks"} · tap to show
-                </button>
-              ))}
-            </div>
-          );
-        })}
+                </section>
+              );
+            })}
+          </div>
+        </div>
       </div>
 
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
@@ -3289,7 +3354,6 @@ export function Board({ p, viewer, act, go, autoAdd, onAutoAddDone, autoAddUrgen
     </div>
   );
 }
-
 function IconBtn({ children, label, onClick, disabled, danger }: { children: Any; label: string; onClick: () => void; disabled?: boolean; danger?: boolean }) {
   return (
     <button type="button" aria-label={label} title={label} disabled={disabled} onClick={onClick}
