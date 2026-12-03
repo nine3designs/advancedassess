@@ -16,11 +16,11 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: "1.4.4"
 
       - name: Install dependencies
         working-directory: portal
-        run: bun install
+        run: bun install --no-progress
 
       - name: Build
         working-directory: portal
