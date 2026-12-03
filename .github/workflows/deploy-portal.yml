@@ -20,7 +20,8 @@ jobs:
 
       - name: Install dependencies
         working-directory: portal
-        run: bun install --no-progress
+        run: |
+          bun install --no-progress || bun install --no-progress --ignore-scripts
 
       - name: Build
         working-directory: portal
