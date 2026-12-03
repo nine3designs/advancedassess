@@ -15,7 +15,7 @@ import { StatusBadge } from "@/components/common";
 import { supabase } from "@/integrations/supabase/client";
 import { portalAction, getPortal } from "@/lib/portal.functions";
 import { downloadInvoicePdf } from "@/lib/invoice-pdf";
-import { Dashboard, Board, TasksTab, CasesTab, AssessmentsTab, InvoiceSheet, PM_STYLES, TAB_ICONS } from "@/components/portal/PMPortal";
+import { Dashboard, Board, TasksTab, CasesTab, AssessmentsTab, AssessmentTracker, InvoiceSheet, PM_STYLES, TAB_ICONS } from "@/components/portal/PMPortal";
 import { InvoiceDocument } from "@/components/portal/InvoiceDocument";
 import { effectiveStatus, fmtDate, invoiceTotals, money, type LineItem } from "@/lib/format";
 import { fmtMinsLabel, londonDayKey } from "@/lib/admin-utils";
@@ -154,6 +154,7 @@ function AdminShell({ act, data, onSignOut }: Any) {
     { v: "dashboard", l: "Dashboard" },
     { v: "tasks", l: "My Tasks" },
     { v: "cases", l: "Cases" },
+    { v: "tracker", l: "Assessment Tracker" },
     { v: "assess", l: "Assessments" },
     { v: "board", l: "To-Do Board" },
     { v: "time", l: "Time Tracking" },
@@ -211,6 +212,7 @@ function AdminShell({ act, data, onSignOut }: Any) {
         {tab === "board" && <Board p={data} viewer="Natalie" act={act} go={(t: string) => setTab((t === "board" ? "board" : "time") as Any)} autoAdd={autoAdd} onAutoAddDone={() => setAutoAdd(false)} />}
         {tab === "tasks" && <TasksTab p={data} viewer="Natalie" act={act} />}
         {tab === "cases" && <CasesTab p={data} viewer="Natalie" act={act} />}
+        {tab === "tracker" && <AssessmentTracker p={data} viewer="Natalie" act={act} go={setTab as Any} />}
         {tab === "assess" && <AssessmentsTab />}
         {tab === "time" && <AdminTime act={act} entries={entries} running={running} cards={cards} unbilledMins={unbilledMins} rate={rate} />}
         {tab === "finance" && <Finance act={act} invoices={invoices} entries={doneEntries} unbilledMins={unbilledMins} rate={rate} client={data.client} board={cards} />}

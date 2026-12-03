@@ -35,6 +35,7 @@ export const TAB_ICONS: Record<string, Any> = {
   mileage: Car,
   notes: StickyNote,
   cases: FolderOpen,
+  tracker: ClipboardList,
   assess: Flag,
   templates: FileText,
 };
@@ -197,6 +198,7 @@ export function PMPortal({ p, token }: { p: Any; token: string | null }) {
     { v: "dashboard", l: "Dashboard" },
     { v: "tasks", l: "My Tasks" },
     { v: "cases", l: "Cases" },
+    { v: "tracker", l: "Assessment Tracker" },
     { v: "assess", l: "Assessments" },
     { v: "board", l: "To-Do Board" },
     { v: "time", l: "Time & Invoices" },
@@ -204,6 +206,7 @@ export function PMPortal({ p, token }: { p: Any; token: string | null }) {
     { v: "dashboard", l: "Dashboard" },
     { v: "mytodo", l: "My Tasks" },
     { v: "cases", l: "Cases" },
+    { v: "tracker", l: "Assessment Tracker" },
     { v: "assess", l: "Assessments" },
     { v: "templates", l: "Templates" },
     { v: "time", l: "Time & Invoices" },
@@ -213,6 +216,7 @@ export function PMPortal({ p, token }: { p: Any; token: string | null }) {
     { v: "dashboard", l: "Dashboard" },
     { v: "mytodo", l: "My To Do" },
     { v: "cases", l: "Cases" },
+    { v: "tracker", l: "Assessment Tracker" },
     { v: "assess", l: "Assessments" },
     { v: "board", l: "Tasks Board" },
     { v: "cal", l: "Calendar" },
@@ -318,6 +322,7 @@ export function PMPortal({ p, token }: { p: Any; token: string | null }) {
         {tab === "notes" && viewer !== "Natalie" && <NotesTab act={act} jerm={viewer === "Jermaine"} notes={((p.client?.portal_prefs?.[viewer === "Jermaine" ? "jerm_notes" : "sara_notes"] ?? []) as Any[])} />}
         {tab === "mytodo" && viewer !== "Natalie" && <MyTodoTab p={p} viewer={viewer} act={act} />}
         {tab === "cases" && <CasesTab p={p} viewer={viewer} act={act} />}
+        {tab === "tracker" && <AssessmentTracker p={p} viewer={viewer} act={act} go={setTab} />}
         {tab === "assess" && <AssessmentsTab />}
         {tab === "templates" && viewer === "Jermaine" && <TemplatesTab saved={((p.client?.portal_prefs?.templates ?? []) as Any[])} />}
       </main>
@@ -505,6 +510,22 @@ export const PM_STYLES = `
 .pm .pm-navy-board .pm-boardwrap { background: transparent !important; }
 .pm .pm-navy-board .pm-col .pm-chip { background: rgba(13,28,52,.55); color: #fff; }
 .pm .pm-navy-board .pm-col > div > button, .pm .pm-navy-board .pm-col .flex.items-center.gap-1\.5 button { background: rgba(255,255,255,.14) !important; color: #fff !important; }
+
+/* assessment tracker page · glass */
+.pm .pm-glasswrap { background: linear-gradient(135deg, #dbe3ea 0%, #e9eef2 46%, #eee6da 100%); border-radius: 1.75rem; padding: .85rem; }
+@media (min-width: 768px) { .pm .pm-glasswrap { padding: 1.4rem; } }
+.pm .pm-glass { background: rgba(255,255,255,.52); backdrop-filter: blur(18px) saturate(1.2); -webkit-backdrop-filter: blur(18px) saturate(1.2); border: 1px solid rgba(255,255,255,.8); border-radius: 1.5rem; box-shadow: 0 12px 40px rgba(13,28,52,.10), inset 0 1px 0 rgba(255,255,255,.7); }
+.pm .pm-gpill { border-radius: 999px; border: 1px solid rgba(255,255,255,.85); background: rgba(255,255,255,.45); color: var(--pm-navy); font-size: .78rem; font-weight: 600; padding: .42rem .9rem; cursor: pointer; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); transition: background .15s ease, color .15s ease, box-shadow .15s ease; }
+.pm .pm-gpill:hover { background: rgba(255,255,255,.78); }
+.pm .pm-gpill.on { background: var(--pm-navy); color: #fff; border-color: transparent; box-shadow: 0 6px 18px rgba(13,28,52,.25); }
+.pm .pm-gchip { display: inline-flex; align-items: center; border-radius: 999px; padding: .34rem .72rem; font-size: .72rem; font-weight: 700; background: rgba(255,255,255,.6); border: 1px solid rgba(255,255,255,.85); color: var(--pm-navy); }
+.pm .pm-gtable { width: 100%; border-collapse: separate; border-spacing: 0 .45rem; }
+.pm .pm-gtable thead th { font-size: .68rem; letter-spacing: .06em; text-transform: uppercase; color: #64707d; text-align: left; font-weight: 700; padding: .2rem .6rem .4rem; }
+.pm .pm-gtable tbody td { background: rgba(255,255,255,.62); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-top: 1px solid rgba(255,255,255,.9); border-bottom: 1px solid rgba(255,255,255,.9); padding: .55rem .6rem; vertical-align: middle; }
+.pm .pm-gtable tbody td:first-child { border-left: 1px solid rgba(255,255,255,.9); border-radius: .9rem 0 0 .9rem; }
+.pm .pm-gtable tbody td:last-child { border-right: 1px solid rgba(255,255,255,.9); border-radius: 0 .9rem .9rem 0; }
+.pm .pm-gtable tbody tr:hover td { background: rgba(255,255,255,.84); }
+.pm .pm-gtable input[type="date"] { background: rgba(255,255,255,.72); border: 1px solid rgba(13,28,52,.12); }
 .pm .pm-navy-board .pm-task { background: rgba(255,255,255,.62) !important; border: 1px solid rgba(13,28,52,.5) !important; color: #0d1c34; backdrop-filter: blur(14px) saturate(1.15); -webkit-backdrop-filter: blur(14px) saturate(1.15); }
 .pm .pm-navy-board .pm-task.important { background: rgba(255,247,237,.8) !important; }
 .pm .pm-navy-board .pm-task-more { background: transparent; }
@@ -569,84 +590,103 @@ export function AssessmentTracker({ p, act, viewer, go }: Any) {
   const all: Any[] = Array.isArray(prefs.cases) ? prefs.cases : [];
   const scoped: Any[] = viewer === "Jermaine" ? all.filter((c: Any) => c.assigned === "Jermaine") : all;
   const [addOpen, setAddOpen] = useState(false);
+  const [who, setWho] = useState("all");
   const [busyKey, setBusyKey] = useState("");
   const day = (v: Any) => String(v ?? "").slice(0, 10);
   const confirmedOf = (c: Any) => day(c?.confirmed_at) || day(c?.created_at);
   const qaOf = (c: Any, slot: string) => day(c?.qa?.[`${slot}:date`]);
-  const active = scoped.filter((c: Any) => !c.completed_at);
-  const rows = [...scoped].sort((a: Any, b: Any) => (a.completed_at ? 1 : 0) - (b.completed_at ? 1 : 0) || String(a.filing_date || "9999-99-99").localeCompare(String(b.filing_date || "9999-99-99")));
+  const assessors = useMemo(() => {
+    const set = new Set<string>();
+    for (const c of scoped) if (c?.assigned) set.add(String(c.assigned));
+    return Array.from(set).sort();
+  }, [scoped]);
+  const picked = who === "all" ? scoped : scoped.filter((c: Any) => c.assigned === who);
+  const active = picked.filter((c: Any) => !c.completed_at);
+  const rows = [...picked].sort((a: Any, b: Any) => (a.completed_at ? 1 : 0) - (b.completed_at ? 1 : 0) || String(a.filing_date || "9999-99-99").localeCompare(String(b.filing_date || "9999-99-99")));
   const noFiling = active.filter((c: Any) => !c.filing_date).length;
   const dueSoon = active.filter((c: Any) => c.filing_date && daysUntil(String(c.filing_date)) <= 21).length;
+  const late = active.filter((c: Any) => c.filing_date && daysUntil(String(c.filing_date)) < 0).length;
   const save = async (id: string, key: string, val: string) => {
     setBusyKey(id + key);
     await act({ type: "caseSave", id, key, content: val }, "Date saved");
     setBusyKey("");
   };
   const dateCell = (c: Any, key: string, value: string) => (
-    <Input type="date" value={value} disabled={!!c.completed_at || busyKey === c.id + key} onChange={(e: Any) => save(c.id, key, e.target.value)} className="h-8 w-[9rem] rounded-lg px-2 text-xs" />
+    <Input type="date" value={value} disabled={!!c.completed_at || busyKey === c.id + key} onChange={(e: Any) => save(c.id, key, e.target.value)} className="h-8 w-[8.6rem] rounded-lg px-2 text-xs" />
   );
   return (
-    <div className="pm-card p-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold">Assessment tracker</h2>
-          <p className="mt-1 text-xs text-[#5e5e5e]">Confirmed assessments · filing dates · interim &amp; final QA</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="pm-chip">{active.length} active</span>
-          {dueSoon > 0 && <span className="pm-chip orange">{dueSoon} filing within 3 weeks</span>}
-          {noFiling > 0 && <span className="pm-chip" style={{ background: "#fdecec", color: "#c53030" }}>{noFiling} need a filing date</span>}
+    <div className="pm-glasswrap">
+      <div className="pm-glass p-5 md:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold md:text-xl">Assessment tracker</h2>
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <span className="pm-gchip">{active.length} active</span>
+              {dueSoon > 0 && <span className="pm-gchip" style={{ background: "rgba(245,154,43,.22)", borderColor: "rgba(245,154,43,.35)", color: "#8a5208" }}>{dueSoon} filing within 3 weeks</span>}
+              {late > 0 && <span className="pm-gchip" style={{ background: "rgba(197,48,48,.18)", borderColor: "rgba(197,48,48,.3)", color: "#a02222" }}>{late} past filing date</span>}
+              {noFiling > 0 && <span className="pm-gchip" style={{ background: "rgba(13,28,52,.12)", borderColor: "rgba(13,28,52,.18)", color: "#1b3358" }}>{noFiling} need a filing date</span>}
+            </div>
+          </div>
           <Button className="pm-btn h-9 px-4" onClick={() => setAddOpen(true)}><Plus className="h-3.5 w-3.5" /> Add assessment</Button>
         </div>
-      </div>
-      {rows.length === 0 ? (
-        <p className="mt-4 rounded-2xl border border-dashed border-[#d5dade] px-4 py-8 text-center text-sm text-[#5e5e5e]">No assessments on the tracker yet · add a confirmed one to get started.</p>
-      ) : (
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[46rem] border-separate border-spacing-y-1.5 text-sm">
-            <thead>
-              <tr className="text-[11px] uppercase tracking-wide text-[#7a828c]">
-                <th className="px-2 py-1 text-left font-semibold">Assessment</th>
-                <th className="px-2 py-1 text-left font-semibold">Assessor</th>
-                <th className="px-2 py-1 text-left font-semibold">Confirmed</th>
-                <th className="px-2 py-1 text-left font-semibold">Filing date</th>
-                <th className="px-2 py-1 text-left font-semibold">Interim QA</th>
-                <th className="px-2 py-1 text-left font-semibold">Final QA</th>
-                <th className="px-2 py-1 text-right font-semibold">Days</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((c: Any) => {
-                const fd = day(c.filing_date);
-                const tone = fd && !c.completed_at ? filingTone(fd) : null;
-                return (
-                  <tr key={c.id} className="bg-[#fbfbfc] [&>td]:border-y [&>td]:border-[#eceff2] [&>td:first-child]:rounded-l-xl [&>td:first-child]:border-l [&>td:last-child]:rounded-r-xl [&>td:last-child]:border-r">
-                    <td className="px-3 py-2">
-                      <div className="flex items-center gap-2">
-                        <span className="min-w-0 max-w-[16rem] truncate font-medium" title={c.title}>{c.title}</span>
-                        {c.completed_at ? <span className="pm-chip" style={{ background: "#e7f5ec", color: "#1d6b3a" }}>Complete</span> : null}
-                      </div>
-                    </td>
-                    <td className="px-3 py-2"><AssignChip who={c.assigned} /></td>
-                    <td className="px-3 py-2"><span className="text-xs text-[#5e5e5e]">{confirmedOf(c) ? fmtDue(confirmedOf(c)) : "—"}</span></td>
-                    <td className="px-3 py-2">{dateCell(c, "filing_date", fd)}</td>
-                    <td className="px-3 py-2">{dateCell(c, "qa:interim:date", qaOf(c, "interim"))}</td>
-                    <td className="px-3 py-2">{dateCell(c, "qa:final:date", qaOf(c, "final"))}</td>
-                    <td className="px-3 py-2 text-right">
-                      {fd && !c.completed_at && tone ? (
-                        <span className="inline-flex rounded-full px-2.5 py-1 text-[11px] font-bold" style={{ background: tone.bg, color: tone.c }}>{daysUntil(fd) < 0 ? `${Math.abs(daysUntil(fd))}d late` : `${daysUntil(fd)}d`}</span>
-                      ) : <span className="text-xs text-[#9aa0a6]">—</span>}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        {viewer !== "Jermaine" && assessors.length > 0 && (
+          <div className="mt-4 flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 text-[11px] font-semibold uppercase tracking-wide text-[#64707d]">Assessor</span>
+            <button type="button" onClick={() => setWho("all")} className={`pm-gpill ${who === "all" ? "on" : ""}`}>All</button>
+            {assessors.map((a: string) => (
+              <button key={a} type="button" onClick={() => setWho(a)} className={`pm-gpill ${who === a ? "on" : ""}`}>{a}</button>
+            ))}
+          </div>
+        )}
+        {rows.length === 0 ? (
+          <p className="mt-4 rounded-2xl border border-dashed border-white/80 bg-white/40 px-4 py-8 text-center text-sm text-[#5e5e5e]">Nothing on the tracker for this assessor yet.</p>
+        ) : (
+          <div className="mt-3 overflow-x-auto">
+            <table className="pm-gtable min-w-[46rem] text-sm">
+              <thead>
+                <tr>
+                  <th>Assessment</th>
+                  <th>Assessor</th>
+                  <th>Confirmed</th>
+                  <th>Filing date</th>
+                  <th>Interim QA</th>
+                  <th>Final QA</th>
+                  <th className="text-right">Days</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((c: Any) => {
+                  const fd = day(c.filing_date);
+                  const tone = fd && !c.completed_at ? filingTone(fd) : null;
+                  return (
+                    <tr key={c.id}>
+                      <td>
+                        <div className="flex items-center gap-2">
+                          <span className="min-w-0 max-w-[15rem] truncate font-medium" title={c.title}>{c.title}</span>
+                          {c.completed_at ? <span className="pm-gchip" style={{ background: "rgba(46,158,91,.18)", borderColor: "rgba(46,158,91,.3)", color: "#1d6b3a" }}>Complete</span> : null}
+                        </div>
+                      </td>
+                      <td><AssignChip who={c.assigned} /></td>
+                      <td><span className="text-xs text-[#5e5e5e]">{confirmedOf(c) ? fmtDue(confirmedOf(c)) : "—"}</span></td>
+                      <td>{dateCell(c, "filing_date", fd)}</td>
+                      <td>{dateCell(c, "qa:interim:date", qaOf(c, "interim"))}</td>
+                      <td>{dateCell(c, "qa:final:date", qaOf(c, "final"))}</td>
+                      <td className="text-right">
+                        {fd && !c.completed_at && tone ? (
+                          <span className="inline-flex rounded-full px-2.5 py-1 text-[11px] font-bold" style={{ background: tone.bg, color: tone.c }}>{daysUntil(fd) < 0 ? `${Math.abs(daysUntil(fd))}d late` : `${daysUntil(fd)}d`}</span>
+                        ) : <span className="text-xs text-[#9aa0a6]">—</span>}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-[11px] text-[#5e5e5e]">Dates save as you change them · open the full case from Cases.</p>
+          {go ? <button type="button" onClick={() => go("cases")} className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--pm-orange-deep)] hover:underline">Open cases <ArrowUpRight className="h-3.5 w-3.5" /></button> : null}
         </div>
-      )}
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[11px] text-[#5e5e5e]">Dates save as you change them · open the full case from Cases.</p>
-        {go ? <button type="button" onClick={() => go("cases")} className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#f59a2b] hover:underline">Open cases <ArrowUpRight className="h-3.5 w-3.5" /></button> : null}
       </div>
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
         <DialogContent className="max-w-md">
@@ -862,8 +902,6 @@ export function Dashboard({ p, stats, weeks, maxWeek, rate, unbilledMins, runnin
           ? <Tile icon={<FileText className="h-5 w-5" />} label="Unbilled" value={money((unbilledMins / 60) * rate)} sub={`${fmtMins(unbilledMins)} · ${money(rate)}/hr`} />
           : <Tile icon={<FileText className="h-5 w-5" />} label="Invoices" value={String(invNew.length)} sub={invNew.length ? "new to view" : "all caught up"} onClick={() => go("time")} />}
       </div>
-
-      <AssessmentTracker p={p} act={act} viewer={viewer} go={go} />
 
       {!isNat && (
         <div className="pm-card self-start p-6">
@@ -1206,8 +1244,6 @@ function JermDashboard({ p, rate, viewer, go, act }: Any) {
         <Tile icon={<ListTodo className="h-5 w-5" />} tone="dark" label="My tasks" value={String(openTasks.length)} sub="assigned to you" onClick={() => go("mytodo")} />
         <Tile icon={<FolderOpen className="h-5 w-5" />} tone="navy" label="My cases" value={String(cases.filter((c: Any) => !c.completed_at).length)} sub="assessments on your desk" onClick={() => go("cases")} />
       </div>
-
-      <AssessmentTracker p={p} act={act} viewer={viewer} go={go} />
 
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="pm-card flex flex-col items-center p-6">
