@@ -466,8 +466,10 @@ export const PM_STYLES = `
 @media (min-width: 1024px) { .pm .pm-bcols { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 1rem; overflow: visible; } .pm .pm-bcols > section { flex: none; max-width: none; } }
 .pm .pm-bshell { border-radius: 1.5rem; padding: .85rem; background: linear-gradient(150deg, #0b1a2e 0%, #142d4a 48%, #1d3d60 100%); box-shadow: 0 18px 44px rgba(11,26,46,.34); }
 @media (min-width: 768px) { .pm .pm-bshell { padding: 1.15rem; } }
-@media (min-width: 1024px) { .pm .pm-bcol { max-height: calc(100vh - 17rem); overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.28) transparent; } .pm .pm-bcol::-webkit-scrollbar { width: 6px; } .pm .pm-bcol::-webkit-scrollbar-thumb { background: rgba(255,255,255,.25); border-radius: 999px; } .pm .pm-bcolhead { position: sticky; top: 0; z-index: 2; background: linear-gradient(180deg, rgba(16,36,60,.92) 0%, rgba(16,36,60,.72) 100%); backdrop-filter: blur(6px); border-radius: .6rem; padding-top: .35rem; } }
+@media (min-width: 1024px) { .pm .pm-bcol { max-height: calc(100vh - 21rem); overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.28) transparent; } .pm .pm-bcol::-webkit-scrollbar { width: 6px; } .pm .pm-bcol::-webkit-scrollbar-thumb { background: rgba(255,255,255,.25); border-radius: 999px; } .pm .pm-bcolhead { position: sticky; top: 0; z-index: 2; background: linear-gradient(180deg, rgba(16,36,60,.92) 0%, rgba(16,36,60,.72) 100%); backdrop-filter: blur(6px); border-radius: .6rem; padding-top: .35rem; } }
 .pm .pm-bcol { background: rgba(255,255,255,.07); backdrop-filter: blur(16px) saturate(1.25); -webkit-backdrop-filter: blur(16px) saturate(1.25); border: 1px solid rgba(255,255,255,.14); border-radius: 1.15rem; padding: .75rem; box-shadow: inset 0 1px 0 rgba(255,255,255,.12); min-height: 7rem; }
+.pm .pm-bcard .pm-chip { font-size: 10px; line-height: 1.35; padding: .1rem .4rem; gap: .2rem; }
+.pm .pm-bcard .pm-chip svg { width: .7rem; height: .7rem; }
 .pm .pm-bcol.drop { outline: 2px dashed var(--pm-orange); outline-offset: 3px; background: rgba(255,255,255,.13); }
 .pm .pm-bcolhead { display: flex; align-items: center; gap: .45rem; padding: 0 .15rem .6rem; }
 .pm .pm-bcolhead h3 { font-size: .74rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: rgba(255,255,255,.92); }
