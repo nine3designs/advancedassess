@@ -512,16 +512,17 @@ export const PM_STYLES = `
 .pm .pm-navy-board .pm-col > div > button, .pm .pm-navy-board .pm-col .flex.items-center.gap-1\.5 button { background: rgba(255,255,255,.14) !important; color: #fff !important; }
 
 /* assessment tracker page · glass */
-.pm .pm-glasswrap { background: radial-gradient(circle at 10% 6%, rgba(245,154,43,.20), transparent 44%), radial-gradient(circle at 92% 2%, rgba(13,28,52,.12), transparent 46%), linear-gradient(135deg, #d3dee7 0%, #e6edf2 46%, #e7dbc9 100%); border-radius: 1.75rem; padding: .85rem; }
-@media (min-width: 768px) { .pm .pm-glasswrap { padding: 1.4rem; } }
-.pm .pm-glass { background: rgba(255,255,255,.40); backdrop-filter: blur(24px) saturate(1.35); -webkit-backdrop-filter: blur(24px) saturate(1.35); border: 1px solid rgba(255,255,255,.72); border-radius: 1.5rem; box-shadow: 0 14px 44px rgba(13,28,52,.12), inset 0 1px 0 rgba(255,255,255,.75); }
+.pm .pm-glasswrap { background: radial-gradient(circle at 8% 4%, rgba(245,154,43,.24), transparent 46%), radial-gradient(circle at 94% 0%, rgba(13,28,52,.16), transparent 48%), linear-gradient(135deg, #cfdbe5 0%, #e3ebf1 46%, #e4d7c3 100%); border-radius: 1.75rem; padding: 1rem; }
+@media (min-width: 768px) { .pm .pm-glasswrap { padding: 1.6rem; } }
+.pm .pm-glass { background: rgba(255,255,255,.36); backdrop-filter: blur(24px) saturate(1.4); -webkit-backdrop-filter: blur(24px) saturate(1.4); border: 1px solid rgba(255,255,255,.7); border-radius: 1.5rem; box-shadow: 0 14px 44px rgba(13,28,52,.13), inset 0 1px 0 rgba(255,255,255,.7); }
 .pm .pm-gpill { border-radius: 999px; border: 1px solid rgba(255,255,255,.85); background: rgba(255,255,255,.45); color: var(--pm-navy); font-size: .78rem; font-weight: 600; padding: .42rem .9rem; cursor: pointer; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); transition: background .15s ease, color .15s ease, box-shadow .15s ease; }
 .pm .pm-gpill:hover { background: rgba(255,255,255,.78); }
 .pm .pm-gpill.on { background: var(--pm-navy); color: #fff; border-color: transparent; box-shadow: 0 6px 18px rgba(13,28,52,.25); }
 .pm .pm-gchip { display: inline-flex; align-items: center; border-radius: 999px; padding: .34rem .72rem; font-size: .72rem; font-weight: 700; background: rgba(255,255,255,.6); border: 1px solid rgba(255,255,255,.85); color: var(--pm-navy); }
 .pm .pm-gtable { width: 100%; border-collapse: separate; border-spacing: 0 .45rem; }
-.pm .pm-gtable thead th { font-size: .68rem; letter-spacing: .06em; text-transform: uppercase; color: #64707d; text-align: left; font-weight: 700; padding: .2rem .6rem .4rem; }
-.pm .pm-gtable tbody td { background: rgba(255,255,255,.50); backdrop-filter: blur(10px) saturate(1.1); -webkit-backdrop-filter: blur(10px) saturate(1.1); border-top: 1px solid rgba(255,255,255,.85); border-bottom: 1px solid rgba(255,255,255,.85); padding: .55rem .6rem; vertical-align: middle; }
+.pm .pm-gtable thead th { font-size: .66rem; letter-spacing: .06em; text-transform: uppercase; color: #64707d; text-align: left; font-weight: 700; padding: .2rem .45rem .35rem; }
+.pm .pm-gtable tbody td { background: rgba(255,255,255,.48); backdrop-filter: blur(10px) saturate(1.1); -webkit-backdrop-filter: blur(10px) saturate(1.1); border-top: 1px solid rgba(255,255,255,.85); border-bottom: 1px solid rgba(255,255,255,.85); padding: .5rem .45rem; vertical-align: middle; }
+.pm .pm-gtable td:first-child, .pm .pm-gtable th:first-child { padding-left: .8rem; }
 .pm .pm-gtable tbody td:first-child { border-left: 1px solid rgba(255,255,255,.9); border-radius: .9rem 0 0 .9rem; }
 .pm .pm-gtable tbody td:last-child { border-right: 1px solid rgba(255,255,255,.9); border-radius: 0 .9rem .9rem 0; }
 .pm .pm-gtable tbody tr:hover td { background: rgba(255,255,255,.80); }
@@ -613,7 +614,7 @@ export function AssessmentTracker({ p, act, viewer, go }: Any) {
     setBusyKey("");
   };
   const dateCell = (c: Any, key: string, value: string) => (
-    <Input type="date" value={value} disabled={!!c.completed_at || busyKey === c.id + key} onChange={(e: Any) => save(c.id, key, e.target.value)} className="h-8 w-[8.6rem] rounded-lg px-2 text-xs" />
+    <Input type="date" value={value} disabled={!!c.completed_at || busyKey === c.id + key} onChange={(e: Any) => save(c.id, key, e.target.value)} className="h-8 w-[6.9rem] rounded-lg px-1.5 text-[11px]" />
   );
   return (
     <div className="pm-glasswrap">
@@ -643,7 +644,7 @@ export function AssessmentTracker({ p, act, viewer, go }: Any) {
           <p className="mt-4 rounded-2xl border border-dashed border-white/80 bg-white/40 px-4 py-8 text-center text-sm text-[#5e5e5e]">Nothing on the tracker for this assessor yet.</p>
         ) : (
           <div className="mt-3 overflow-x-auto">
-            <table className="pm-gtable min-w-[46rem] text-sm">
+            <table className="pm-gtable min-w-[40rem] text-sm">
               <thead>
                 <tr>
                   <th>Assessment</th>
@@ -663,7 +664,7 @@ export function AssessmentTracker({ p, act, viewer, go }: Any) {
                     <tr key={c.id}>
                       <td>
                         <div className="flex items-center gap-2">
-                          <span className="min-w-0 max-w-[15rem] truncate font-medium" title={c.title}>{c.title}</span>
+                          <span className="min-w-0 max-w-[11rem] truncate font-medium" title={c.title}>{c.title}</span>
                           {c.completed_at ? <span className="pm-gchip" style={{ background: "rgba(46,158,91,.18)", borderColor: "rgba(46,158,91,.3)", color: "#1d6b3a" }}>Complete</span> : null}
                         </div>
                       </td>
