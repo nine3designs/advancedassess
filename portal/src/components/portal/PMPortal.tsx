@@ -1495,7 +1495,7 @@ function MyTodoTab({ p, viewer, act }: { p: Any; viewer: string; act: Act }) {
         <span className="pm-chip">{items.length}</span>
       </div>
       <p className="mt-1 text-xs text-[#5e5e5e]">{sub}</p>
-      {items.length === 0 ? <p className="pmt-empty mt-3">{empty}</p> : <div className="mt-3 space-y-2">{items.slice(0, 8).map(tickRow)}</div>}
+      {items.length === 0 ? <p className="pmt-empty mt-3">{empty}</p> : <div className="mt-3 space-y-2">{items.slice(0, 60).map(tickRow)}</div>}
     </div>
   );
 
@@ -1506,7 +1506,7 @@ function MyTodoTab({ p, viewer, act }: { p: Any; viewer: string; act: Act }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold">My To Do</h2>
-          <p className="mt-0.5 text-xs text-[#5e5e5e]">Everything assigned to you · tick things off as you go</p>
+          <p className="mt-0.5 text-xs text-[#5e5e5e]">Everything on the Task board · tick things off as you go</p>
         </div>
         <div className="flex flex-col items-stretch gap-2 sm:items-end">
           <Button className="pm-btn" onClick={() => setComposer(composer === "normal" ? null : "normal")}><Plus className="h-4 w-4" /> Add New Task</Button>
@@ -3896,7 +3896,7 @@ export function TasksTab({ p, viewer, act }: { p: Any; viewer: string; act: Act 
         <span className="pm-chip">{items.length}</span>
       </div>
       <p className="mt-1 text-xs text-[#5e5e5e]">{sub}</p>
-      {items.length === 0 ? <p className="pmt-empty mt-3">{empty}</p> : <div className="mt-3 space-y-2">{items.slice(0, 8).map(tickRow)}</div>}
+      {items.length === 0 ? <p className="pmt-empty mt-3">{empty}</p> : <div className="mt-3 space-y-2">{items.slice(0, 60).map(tickRow)}</div>}
     </div>
   );
 
