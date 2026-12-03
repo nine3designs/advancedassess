@@ -879,7 +879,7 @@ export function Dashboard({ p, stats, weeks, maxWeek, rate, unbilledMins, runnin
   const [qtNote, setQtNote] = useState("");
   const [qtBusy, setQtBusy] = useState(false);
   const todoCount = cards.filter((c: Any) => c.status === "todo").length;
-  const mineOpen = cards.filter((c: Any) => { const w = splitAssign(c.notes).who; return c.status !== "done" && (w === "Sara" || w === ""); }).length;
+  const mineOpen = cards.filter((c: Any) => c.status !== "done" && (viewer === "Jermaine" ? splitAssign(c.notes).who === "Jermaine" : true)).length;
   const doingCount = cards.filter((c: Any) => c.status === "doing").length;
   const doneCount = cards.length - todoCount - doingCount;
   const todayMins = stats.today ?? 0;
@@ -1428,7 +1428,7 @@ function JermDashboard({ p, rate, viewer, go, act }: Any) {
 function MyTodoTab({ p, viewer, act }: { p: Any; viewer: string; act: Act }) {
   const cards: Any[] = p.board ?? [];
   const me = viewer === "Jermaine" ? "Jermaine" : "Sara";
-  const mine = cards.filter((c: Any) => { const w = splitAssign(c.notes).who; return w === me || (me === "Sara" && w === ""); });
+  const mine = me === "Jermaine" ? cards.filter((c: Any) => splitAssign(c.notes).who === "Jermaine") : cards;
   const archived: Any[] = Array.isArray(p.archived) ? p.archived : [];
   const [showDone, setShowDone] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
@@ -1472,6 +1472,7 @@ function MyTodoTab({ p, viewer, act }: { p: Any; viewer: string; act: Act }) {
           <div className="flex flex-wrap items-center gap-1.5">
             <p className={`text-sm font-semibold leading-snug ${c.status === "done" ? "text-[#5e5e5e] line-through" : "text-[#0d1c34]"}`}>{c.title}</p>
             {c.important ? <span className="pm-urgent-chip"><Flag className="h-3 w-3" /> Urgent</span> : null}
+            {splitAssign(c.notes).who ? <AssignChip who={splitAssign(c.notes).who} /> : (viewer !== "Jermaine" ? <span className="pm-chip" style={{ background: "rgba(13,28,52,.05)", color: "#6b7480" }}>Unassigned</span> : null)}
             {c.due_date ? <span className={`pmt-due ${c.status !== "done" ? dueState(c.due_date) : ""}`}><CalendarDays className="h-3 w-3" /> Due {fmtDue(c.due_date)}</span> : null}
           </div>
           {splitAssign(c.notes).rest ? <p className="pmt-detail">{splitAssign(c.notes).rest}</p> : null}
@@ -1533,7 +1534,7 @@ function MyTodoTab({ p, viewer, act }: { p: Any; viewer: string; act: Act }) {
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
-            {panel("Assigned to you", "Nearest due date first", sortDue(open_), "Nothing assigned right now.", "#0d1c34")}
+            {panel("To do", "Straight from the Task board · nearest due first", sortDue(open_.filter((c: Any) => c.status !== "doing")), "The To Do column is empty.", "#0d1c34")}
             {panel("Urgent tasks", "Flagged · do these first", sortDue(urg), "Nothing urgent · good news.", "#e5484d")}
           </div>
 
