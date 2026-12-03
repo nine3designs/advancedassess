@@ -577,6 +577,43 @@ function Tile({ icon, label, value, sub, tone, onClick }: { icon: Any; label: st
 }
 
 /* ---------------- dashboard ---------------- */
+function TrackerSummary({ p, viewer, go }: Any) {
+  const prefs = (p?.client?.portal_prefs ?? {}) as Any;
+  const all: Any[] = Array.isArray(prefs.cases) ? prefs.cases : [];
+  const scoped: Any[] = viewer === "Jermaine" ? all.filter((c: Any) => c.assigned === "Jermaine") : all;
+  const active = scoped.filter((c: Any) => !c.completed_at);
+  const dueSoon = active.filter((c: Any) => c.filing_date && daysUntil(String(c.filing_date)) <= 21).length;
+  const late = active.filter((c: Any) => c.filing_date && daysUntil(String(c.filing_date)) < 0).length;
+  const noFiling = active.filter((c: Any) => !c.filing_date).length;
+  const stats = [
+    { v: active.length, l: "active", c: "#0d1c34", bg: "rgba(13,28,52,.06)" },
+    { v: dueSoon, l: "filing within 3 weeks", c: "#8a5208", bg: "rgba(245,154,43,.14)" },
+    { v: late, l: "past filing date", c: "#a02222", bg: "rgba(197,48,48,.12)" },
+    { v: noFiling, l: "need a filing date", c: "#1b3358", bg: "rgba(13,28,52,.05)" },
+  ];
+  return (
+    <div className="pm-card cursor-pointer p-4 md:p-5" onClick={() => go && go("tracker")} role="button" tabIndex={0}>
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span className="pm-tile-icon navy"><ClipboardList className="h-5 w-5" /></span>
+          <div>
+            <p className="text-sm font-medium text-[#1f2630]">Assessment tracker</p>
+            <p className="text-[11px] text-[#5e5e5e]">Filing dates and QA deadlines</p>
+          </div>
+        </div>
+        <span className="pm-circle" aria-hidden="true"><ArrowUpRight className="h-4 w-4" /></span>
+      </div>
+      <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        {stats.map((s: Any) => (
+          <div key={s.l} className="rounded-xl px-3 py-2.5" style={{ background: s.bg }}>
+            <p className="text-[1.3rem] font-semibold leading-none tracking-tight" style={{ color: s.c }}>{s.v}</p>
+            <p className="mt-1 text-[10.5px] leading-tight text-[#5e5e5e]">{s.l}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 const BOARD_ICONS = [ClipboardList, CalendarDays, Clock];
 
@@ -611,7 +648,7 @@ export function AssessmentTracker({ p, act, viewer, go }: Any) {
   const assessors = useMemo(() => {
     const set = new Set<string>();
     for (const c of scoped) if (c?.assigned) set.add(String(c.assigned));
-    return Array.from(set).sort();
+    return Array.from(set).sort((a: string, b: string) => (a === "Sara" ? -1 : b === "Sara" ? 1 : a.localeCompare(b)));
   }, [scoped]);
   const picked = who === "all" ? scoped : scoped.filter((c: Any) => c.assigned === who);
   const active = picked.filter((c: Any) => !c.completed_at);
@@ -932,6 +969,7 @@ export function Dashboard({ p, stats, weeks, maxWeek, rate, unbilledMins, runnin
           ? <Tile icon={<FileText className="h-5 w-5" />} label="Unbilled" value={money((unbilledMins / 60) * rate)} sub={`${fmtMins(unbilledMins)} · ${money(rate)}/hr`} />
           : <Tile icon={<FileText className="h-5 w-5" />} label="Invoices" value={String(invNew.length)} sub={invNew.length ? "new to view" : "all caught up"} onClick={() => go("time")} />}
       </div>
+      <TrackerSummary p={p} viewer={viewer} go={go} />
 
       {!isNat && (
         <div className="pm-card self-start p-6">
@@ -1274,6 +1312,8 @@ function JermDashboard({ p, rate, viewer, go, act }: Any) {
         <Tile icon={<ListTodo className="h-5 w-5" />} tone="dark" label="My tasks" value={String(openTasks.length)} sub="assigned to you" onClick={() => go("mytodo")} />
         <Tile icon={<FolderOpen className="h-5 w-5" />} tone="navy" label="My cases" value={String(cases.filter((c: Any) => !c.completed_at).length)} sub="assessments on your desk" onClick={() => go("cases")} />
       </div>
+
+      <TrackerSummary p={p} viewer={viewer} go={go} />
 
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="pm-card flex flex-col items-center p-6">
