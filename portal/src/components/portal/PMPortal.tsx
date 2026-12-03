@@ -533,7 +533,11 @@ export const PM_STYLES = `
 .pm .pm-garch-body tbody td { background: rgba(255,255,255,.32); }
 .pm .pm-garch-body tbody tr:hover td { background: rgba(255,255,255,.62); }
 .pm .pm-gtable td:last-child, .pm .pm-gtable th:last-child { padding-right: .85rem; white-space: nowrap; }
-.pm .pm-gtable input[type="date"] { background: rgba(255,255,255,.72); border: 1px solid rgba(13,28,52,.12); }
+.pm .pm-gtable input[type="date"] { background: rgba(255,255,255,.78); border: 1px solid rgba(13,28,52,.14); color: var(--pm-navy); font-weight: 600; }
+.pm .pm-gtable input[type="date"]::-webkit-datetime-edit, .pm .pm-gtable input[type="date"]::-webkit-datetime-edit-fields-wrapper, .pm .pm-gtable input[type="date"]::-webkit-datetime-edit-text, .pm .pm-gtable input[type="date"]::-webkit-datetime-edit-month-field, .pm .pm-gtable input[type="date"]::-webkit-datetime-edit-day-field, .pm .pm-gtable input[type="date"]::-webkit-datetime-edit-year-field { color: var(--pm-navy); opacity: 1; }
+.pm .pm-gtable input[type="date"]::-webkit-calendar-picker-indicator { opacity: .5; cursor: pointer; }
+.pm .pm-gtable input[type="date"]:hover::-webkit-calendar-picker-indicator { opacity: .9; }
+.pm .pm-gtable input[type="date"]:disabled { color: rgba(13,28,52,.42); font-weight: 500; }
 .pm .pm-navy-board .pm-task { background: rgba(255,255,255,.62) !important; border: 1px solid rgba(13,28,52,.5) !important; color: #0d1c34; backdrop-filter: blur(14px) saturate(1.15); -webkit-backdrop-filter: blur(14px) saturate(1.15); }
 .pm .pm-navy-board .pm-task.important { background: rgba(255,247,237,.8) !important; }
 .pm .pm-navy-board .pm-task-more { background: transparent; }
