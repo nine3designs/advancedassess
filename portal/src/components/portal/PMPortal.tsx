@@ -365,9 +365,9 @@ export const PM_STYLES = `
 .pm .pm-topbar-title { font-size: .86rem; }
 @media (min-width: 1024px) {
   .pm .pm-side { transform: none; width: 16rem; }
-.pm .pm-topbar-badge img { height: 2.1rem; }
-.pm .pm-topbar-badge { padding: .35rem .6rem; }
-.pm .pm-topbar-title { font-size: .85rem; }
+  .pm .pm-content { padding-left: 16rem; }
+  .pm .pm-topbar { display: none; }
+  .pm .pm-scrim { display: none; }
 }
 .pm .pm-dark h2 { color: var(--pm-orange); }
 .pm .pm-col { background: linear-gradient(180deg, #ffffff 0%, #f4f6f8 100%); border: 1px solid var(--pm-line); border-top-width: 4px; box-shadow: 0 2px 6px rgba(13,28,52,.05), 0 14px 30px rgba(13,28,52,.07); }
@@ -468,8 +468,14 @@ export const PM_STYLES = `
 @media (min-width: 640px) { .pm .pm-bcols > section { flex: 0 0 72%; max-width: 72%; } }
 @media (min-width: 768px) { .pm .pm-bcols > section { flex: 0 0 calc(50% - .5rem); max-width: calc(50% - .5rem); } }
 @media (min-width: 1024px) { .pm .pm-bcols { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 1rem; overflow: visible; } .pm .pm-bcols > section { flex: none; max-width: none; } }
-.pm .pm-bshell { border-radius: 1.5rem; padding: .85rem; background: linear-gradient(150deg, #0b1a2e 0%, #142d4a 48%, #1d3d60 100%); box-shadow: 0 18px 44px rgba(11,26,46,.34); }
-@media (min-width: 768px) { .pm .pm-bshell { padding: 1.15rem; } }
+.pm .pm-boardpage { background: linear-gradient(155deg, #0b1a2e 0%, #142d4a 52%, #1e405f 100%); border-radius: 1.5rem; padding: 1.1rem; box-shadow: 0 18px 44px rgba(11,26,46,.28); }
+@media (min-width: 768px) { .pm .pm-boardpage { padding: 1.5rem; } }
+.pm .pm-boardpage h2 { color: #fff; }
+.pm .pm-boardhint { color: rgba(255,255,255,.62) !important; }
+.pm .pm-boardpage .pm-btn { background: #fff; color: #12233b; }
+.pm .pm-boardpage .pm-btn:hover { background: #eef2f6; }
+.pm .pm-bshell { border-radius: 1.5rem; padding: .85rem; background: transparent; box-shadow: none; }
+@media (min-width: 768px) { .pm .pm-bshell { padding: 0; } }
 @media (min-width: 1024px) { .pm .pm-bcol { max-height: calc(100vh - 21rem); overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.28) transparent; } .pm .pm-bcol::-webkit-scrollbar { width: 6px; } .pm .pm-bcol::-webkit-scrollbar-thumb { background: rgba(255,255,255,.25); border-radius: 999px; } .pm .pm-bcolhead { position: sticky; top: 0; z-index: 2; background: linear-gradient(180deg, rgba(16,36,60,.92) 0%, rgba(16,36,60,.72) 100%); backdrop-filter: blur(6px); border-radius: .6rem; padding-top: .35rem; } }
 .pm .pm-bcol { background: rgba(255,255,255,.07); backdrop-filter: blur(16px) saturate(1.25); -webkit-backdrop-filter: blur(16px) saturate(1.25); border: 1px solid rgba(255,255,255,.14); border-radius: 1.15rem; padding: .75rem; box-shadow: inset 0 1px 0 rgba(255,255,255,.12); min-height: 7rem; }
 .pm .pm-bcard .pm-chip { font-size: 10px; line-height: 1.35; padding: .1rem .4rem; gap: .2rem; }
@@ -481,10 +487,10 @@ export const PM_STYLES = `
 .pm .pm-bcount { min-width: 1.45rem; text-align: center; border-radius: 999px; background: rgba(255,255,255,.14); color: rgba(255,255,255,.9); font-size: .68rem; font-weight: 700; padding: .1rem .4rem; }
 .pm .pm-badd { margin-left: auto; display: inline-flex; align-items: center; justify-content: center; width: 1.85rem; height: 1.85rem; border-radius: 999px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2); color: rgba(255,255,255,.9); transition: background .15s ease, color .15s ease, border-color .15s ease; }
 .pm .pm-badd:hover { background: var(--pm-orange); border-color: var(--pm-orange); color: #3d2400; }
-.pm .pm-bcard { position: relative; border-radius: .9rem; background: #fff; border: 1px solid rgba(13,28,52,.07); box-shadow: 0 1px 2px rgba(4,12,24,.16), 0 8px 18px rgba(4,12,24,.14); padding: .65rem .7rem; transition: box-shadow .18s ease, background .18s ease, opacity .15s ease; cursor: grab; }
+.pm .pm-bcard { position: relative; border-radius: .9rem; background: #fff; border: 1.5px solid rgba(20,45,74,.24); box-shadow: 0 2px 8px rgba(4,12,24,.2); padding: .65rem .7rem; transition: box-shadow .18s ease, background .18s ease, opacity .15s ease; cursor: grab; }
 .pm .pm-bcard:hover { background: #fff; box-shadow: 0 12px 26px rgba(4,12,24,.26); }
 .pm .pm-bcard:active { cursor: grabbing; }
-.pm .pm-bcard.important { background: linear-gradient(180deg, #fff8ef 0%, #fff 72%); border-color: rgba(245,154,43,.38); }
+.pm .pm-bcard.important { background: linear-gradient(180deg, #fffaf3 0%, #fff 72%); border-color: #f59a2b; box-shadow: 0 2px 8px rgba(4,12,24,.2), 0 0 0 1px rgba(245,154,43,.35); }
 .pm .pm-bcard.open { background: #fff; box-shadow: 0 14px 34px rgba(4,12,24,.3); cursor: default; }
 .pm .pm-bcard.ghosting { opacity: .55; }
 .pm .pm-bcard.done { background: #f5f7f9; }
@@ -3270,11 +3276,11 @@ export function Board({ p, viewer, act, go, autoAdd, onAutoAddDone, autoAddUrgen
   };
 
   return (
-    <div className="space-y-4">
+    <div className="pm-boardpage space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold">Task board</h2>
-          <p className="mt-1 text-xs leading-relaxed text-[#5e5e5e]">Drag cards between columns<br />Use the arrows on each card to move tasks</p>
+          <p className="pm-boardhint mt-1 text-xs leading-relaxed">Drag cards between columns<br />Use the arrows on each card to move tasks</p>
         </div>
         <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
           <Button className="pm-btn h-10 w-full sm:w-auto" onClick={() => { setUrgentStart(false); setComposer("todo"); }}><Plus className="h-4 w-4" /> Add task</Button>
