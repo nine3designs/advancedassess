@@ -490,7 +490,9 @@ export const PM_STYLES = `
 .pm .pm-bcard { position: relative; border-radius: .9rem; background: #fff; border: 1.5px solid rgba(20,45,74,.24); box-shadow: 0 2px 8px rgba(4,12,24,.2); padding: .65rem .7rem; transition: box-shadow .18s ease, background .18s ease, opacity .15s ease; cursor: grab; }
 .pm .pm-bcard:hover { background: #fff; box-shadow: 0 12px 26px rgba(4,12,24,.26); }
 .pm .pm-bcard:active { cursor: grabbing; }
-.pm .pm-bcard.important { background: linear-gradient(180deg, #fffaf3 0%, #fff 72%); border-color: #f59a2b; box-shadow: 0 2px 8px rgba(4,12,24,.2), 0 0 0 1px rgba(245,154,43,.35); }
+.pm .pm-bcard.important { background: linear-gradient(180deg, #fffaf3 0%, #fff 72%); }
+.pm .pm-bcard.urgent { border-color: #f59a2b; box-shadow: 0 2px 8px rgba(4,12,24,.2), 0 0 0 1px rgba(245,154,43,.28); }
+.pm .pm-bcard.late { border-color: #e5484d; box-shadow: 0 2px 8px rgba(4,12,24,.2), 0 0 0 1px rgba(229,72,77,.25); }
 .pm .pm-bcard.open { background: #fff; box-shadow: 0 14px 34px rgba(4,12,24,.3); cursor: default; }
 .pm .pm-bcard.ghosting { opacity: .55; }
 .pm .pm-bcard.done { background: #f5f7f9; }
@@ -3212,8 +3214,7 @@ export function Board({ p, viewer, act, go, autoAdd, onAutoAddDone, autoAddUrgen
         onDragEnd={() => { setDragId(null); setOverCol(null); }}
         onDragOver={(e) => { if (dragId && dragId !== c.id) e.preventDefault(); }}
         onDrop={(e) => { e.preventDefault(); e.stopPropagation(); dropInto(colKey, c.id); }}
-        className={`pm-bcard ${isOpen ? "open" : ""} ${c.important ? "important" : ""} ${c.status === "done" ? "done" : ""} ${dragId === c.id || busy ? "ghosting" : ""}`}
-        style={c.important || over ? { borderLeft: "3px solid #e5484d" } : undefined}>
+        className={`pm-bcard ${isOpen ? "open" : ""} ${c.important ? "important" : ""} ${c.status === "done" ? "done" : over ? "late" : c.important ? "urgent" : ""} ${dragId === c.id || busy ? "ghosting" : ""}`}>
         <div className="flex items-start gap-2">
           {c.status !== "done" ? (
             <button type="button" aria-label="Mark complete" title="Mark complete" className="pm-btick"
