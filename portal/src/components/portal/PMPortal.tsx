@@ -138,9 +138,9 @@ export function PMPortal({ p, token }: { p: Any; token: string | null }) {
   const rate = Number(prefs.rate ?? 17);
   const badge = p.client.home_kit?.badge as string | undefined;
 
-  const [tab, setTab] = useState<"dashboard" | "board" | "tasks" | "time" | "cal" | "mileage" | "notes" | "mytodo" | "cases">(() => {
+  const [tab, setTab] = useState<"dashboard" | "board" | "tasks" | "time" | "cal" | "mileage" | "notes" | "mytodo" | "cases" | "tracker">(() => {
     const t = new URLSearchParams(window.location.search).get("tab");
-    return ["board", "tasks", "time", "cal", "mileage", "notes", "mytodo", "cases"].includes(t) ? (t as Any) : "dashboard";
+    return ["board", "tasks", "time", "cal", "mileage", "notes", "mytodo", "cases", "tracker"].includes(t) ? (t as Any) : "dashboard";
   });
   const [boardAdd, setBoardAdd] = useState(false);
   const [boardAddUrgent, setBoardAddUrgent] = useState(false);
