@@ -583,6 +583,15 @@ export const PM_STYLES = `
 .pm .pm-gtable tbody td { background: rgba(255,255,255,.48); backdrop-filter: blur(10px) saturate(1.1); -webkit-backdrop-filter: blur(10px) saturate(1.1); border-top: 1px solid rgba(255,255,255,.85); border-bottom: 1px solid rgba(255,255,255,.85); padding: .5rem .45rem; vertical-align: middle; }
 .pm .pm-gtable td:first-child, .pm .pm-gtable th:first-child { padding-left: .8rem; }
 .pm .pm-gtable tbody td:first-child { border-left: 1px solid rgba(255,255,255,.9); border-radius: .9rem 0 0 .9rem; }
+.pm .pm-gcard { border-radius: 1rem; background: rgba(255,255,255,.66); border: 1px solid rgba(255,255,255,.92); box-shadow: 0 6px 16px rgba(13,28,52,.06); padding: .8rem .9rem; }
+.pm .pm-gcard-top { display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem; }
+.pm .pm-gcard-date { display: flex; flex-direction: column; gap: .2rem; }
+.pm .pm-gcard-lab { font-size: 9.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: #64707d; }
+.pm .pm-gcard input[type="date"] { width: 100%; max-width: 11rem; }
+@media (max-width: 767px) { .pm .pm-gtable-wrap { display: none; } }
+@media (min-width: 768px) { .pm .pm-gcards { display: none; } }
+.pm { overflow-x: clip; }
+.pm .pm-main { overflow-x: clip; }
 .pm .pm-gtable tbody td:last-child { border-right: 1px solid rgba(255,255,255,.9); border-radius: 0 .9rem .9rem 0; }
 .pm .pm-gtable tbody tr:hover td { background: rgba(255,255,255,.80); }
 .pm .pm-garch { display: inline-flex; align-items: center; gap: .5rem; border-radius: 999px; border: 1px dashed rgba(13,28,52,.24); background: rgba(255,255,255,.42); padding: .42rem .8rem; font-size: .75rem; font-weight: 600; color: #42505f; cursor: pointer; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: background .15s ease, color .15s ease; }
@@ -749,6 +758,27 @@ export function AssessmentTracker({ p, act, viewer, go }: Any) {
       </tr>
     );
   };
+  const cardFor = (c: Any) => {
+    const fd = day(c.filing_date);
+    const tone = fd && !c.completed_at ? filingTone(fd) : null;
+    return (
+      <div key={c.id} className="pm-gcard">
+        <div className="pm-gcard-top">
+          <p className="min-w-0 flex-1 text-sm font-semibold leading-snug">{c.title}</p>
+          {c.completed_at ? <span className="pm-gchip" style={{ background: "rgba(46,158,91,.18)", borderColor: "rgba(46,158,91,.3)", color: "#1d6b3a" }}>Complete</span> : fd && tone ? <span className="inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-[10.5px] font-bold" style={{ background: tone.bg, color: tone.c }}>{daysUntil(fd) < 0 ? `${Math.abs(daysUntil(fd))}d late` : `${daysUntil(fd)}d`}</span> : null}
+        </div>
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+          <AssignChip who={c.assigned} />
+          <span className="text-[11px] text-[#5e5e5e]">Confirmed {confirmedOf(c) ? fmtDue(confirmedOf(c)) : "—"}</span>
+        </div>
+        <div className="mt-2.5 space-y-1.5">
+          <div className="pm-gcard-date"><span className="pm-gcard-lab">Filing date</span>{dateCell(c, "filing_date", fd)}</div>
+          <div className="pm-gcard-date"><span className="pm-gcard-lab">Interim QA</span>{dateCell(c, "qa:interim:date", qaOf(c, "interim"))}</div>
+          <div className="pm-gcard-date"><span className="pm-gcard-lab">Final QA</span>{dateCell(c, "qa:final:date", qaOf(c, "final"))}</div>
+        </div>
+      </div>
+    );
+  };
   const head = (
     <thead>
       <tr>
@@ -789,9 +819,10 @@ export function AssessmentTracker({ p, act, viewer, go }: Any) {
         {rows.length === 0 ? (
           <p className="mt-4 rounded-2xl border border-dashed border-white/80 bg-white/40 px-4 py-8 text-center text-sm text-[#5e5e5e]">{archived.length ? "No open assessments here · everything is filed." : "Nothing on the tracker for this assessor yet."}</p>
         ) : (
-          <div className="mt-3 overflow-x-auto">
+          <div className="pm-gtable-wrap mt-3 overflow-x-auto">
             <table className="pm-gtable min-w-[40rem] text-sm">{head}<tbody>{rows.map(rowFor)}</tbody></table>
           </div>
+          <div className="pm-gcards mt-3">{rows.map(cardFor)}</div>
         )}
         {archived.length > 0 && (
           <div className="mt-3">
@@ -803,9 +834,10 @@ export function AssessmentTracker({ p, act, viewer, go }: Any) {
               <ChevronDown className={`h-3.5 w-3.5 transition-transform ${archOpen ? "rotate-180" : ""}`} />
             </button>
             {archOpen && (
-              <div className="mt-2 overflow-x-auto pm-garch-body">
+              <div className="pm-gtable-wrap mt-2 overflow-x-auto pm-garch-body">
                 <table className="pm-gtable min-w-[40rem] text-sm">{head}<tbody>{archived.map(rowFor)}</tbody></table>
               </div>
+              <div className="pm-gcards mt-2">{archived.map(cardFor)}</div>
             )}
           </div>
         )}
@@ -1089,7 +1121,7 @@ export function Dashboard({ p, stats, weeks, maxWeek, rate, unbilledMins, runnin
               <Square className="h-4 w-4" /> Stop timer
             </Button>
           )}
-          <div className="mt-4 grid w-full grid-cols-2 gap-1.5">
+          <div className="mt-4 grid w-full grid-cols-1 gap-1.5 sm:grid-cols-2">
             <Button type="button" className="pm-btn pm-btn-sm h-9" onClick={() => setQtOpen(true)}><Plus className="h-3.5 w-3.5" /> Quick Add Time</Button>
             <Button type="button" className="pm-btn-orange pm-btn-sm h-9" onClick={() => (onQuickAdd ? onQuickAdd() : go("board"))}><ClipboardList className="h-3.5 w-3.5" /> Log Task</Button>
           </div>
