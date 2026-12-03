@@ -820,10 +820,12 @@ export function AssessmentTracker({ p, act, viewer, go }: Any) {
         {rows.length === 0 ? (
           <p className="mt-4 rounded-2xl border border-dashed border-white/80 bg-white/40 px-4 py-8 text-center text-sm text-[#5e5e5e]">{archived.length ? "No open assessments here · everything is filed." : "Nothing on the tracker for this assessor yet."}</p>
         ) : (
-          <div className="pm-gtable-wrap mt-3 overflow-x-auto">
-            <table className="pm-gtable min-w-[40rem] text-sm">{head}<tbody>{rows.map(rowFor)}</tbody></table>
-          </div>
-          <div className="pm-gcards mt-3">{rows.map(cardFor)}</div>
+          <>
+            <div className="pm-gtable-wrap mt-3 overflow-x-auto">
+              <table className="pm-gtable min-w-[40rem] text-sm">{head}<tbody>{rows.map(rowFor)}</tbody></table>
+            </div>
+            <div className="pm-gcards mt-3">{rows.map(cardFor)}</div>
+          </>
         )}
         {archived.length > 0 && (
           <div className="mt-3">
@@ -835,10 +837,12 @@ export function AssessmentTracker({ p, act, viewer, go }: Any) {
               <ChevronDown className={`h-3.5 w-3.5 transition-transform ${archOpen ? "rotate-180" : ""}`} />
             </button>
             {archOpen && (
-              <div className="pm-gtable-wrap mt-2 overflow-x-auto pm-garch-body">
-                <table className="pm-gtable min-w-[40rem] text-sm">{head}<tbody>{archived.map(rowFor)}</tbody></table>
-              </div>
-              <div className="pm-gcards mt-2">{archived.map(cardFor)}</div>
+              <>
+                <div className="pm-gtable-wrap mt-2 overflow-x-auto pm-garch-body">
+                  <table className="pm-gtable min-w-[40rem] text-sm">{head}<tbody>{archived.map(rowFor)}</tbody></table>
+                </div>
+                <div className="pm-gcards mt-2">{archived.map(cardFor)}</div>
+              </>
             )}
           </div>
         )}
