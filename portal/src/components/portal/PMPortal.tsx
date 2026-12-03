@@ -360,11 +360,14 @@ export const PM_STYLES = `
 .pm .pm-topbar-badge img { height: 3.3rem; width: auto; max-width: 360px; }
 .pm .pm-burger { display: inline-flex; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem; border-radius: .9rem; background: var(--pm-navy); color: #fff; border: none; flex: none; cursor: pointer; }
 .pm .pm-scrim { position: fixed; inset: 0; z-index: 55; background: rgba(13,28,52,.45); border: none; cursor: pointer; }
+.pm .pm-topbar-badge img { height: 2.1rem; }
+.pm .pm-topbar-badge { padding: .35rem .6rem; }
+.pm .pm-topbar-title { font-size: .86rem; }
 @media (min-width: 1024px) {
   .pm .pm-side { transform: none; width: 16rem; }
-  .pm .pm-content { padding-left: 16rem; }
-  .pm .pm-topbar { display: none; }
-  .pm .pm-scrim { display: none; }
+.pm .pm-topbar-badge img { height: 2.1rem; }
+.pm .pm-topbar-badge { padding: .35rem .6rem; }
+.pm .pm-topbar-title { font-size: .85rem; }
 }
 .pm .pm-dark h2 { color: var(--pm-orange); }
 .pm .pm-col { background: linear-gradient(180deg, #ffffff 0%, #f4f6f8 100%); border: 1px solid var(--pm-line); border-top-width: 4px; box-shadow: 0 2px 6px rgba(13,28,52,.05), 0 14px 30px rgba(13,28,52,.07); }
@@ -462,7 +465,8 @@ export const PM_STYLES = `
 /* task board v2 · glass columns, expandable cards */
 .pm .pm-bcols { display: flex; gap: .8rem; overflow-x: auto; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; padding-bottom: .4rem; align-items: flex-start; }
 .pm .pm-bcols > section { scroll-snap-align: start; flex: 0 0 88%; max-width: 88%; }
-@media (min-width: 640px) { .pm .pm-bcols > section { flex: 0 0 64%; max-width: 64%; } }
+@media (min-width: 640px) { .pm .pm-bcols > section { flex: 0 0 72%; max-width: 72%; } }
+@media (min-width: 768px) { .pm .pm-bcols > section { flex: 0 0 calc(50% - .5rem); max-width: calc(50% - .5rem); } }
 @media (min-width: 1024px) { .pm .pm-bcols { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 1rem; overflow: visible; } .pm .pm-bcols > section { flex: none; max-width: none; } }
 .pm .pm-bshell { border-radius: 1.5rem; padding: .85rem; background: linear-gradient(150deg, #0b1a2e 0%, #142d4a 48%, #1d3d60 100%); box-shadow: 0 18px 44px rgba(11,26,46,.34); }
 @media (min-width: 768px) { .pm .pm-bshell { padding: 1.15rem; } }
