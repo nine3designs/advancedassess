@@ -158,7 +158,7 @@ type Action =
   | { type: "fileGet"; id: string }
   | { type: "cardFilesGet"; id: string }
   | { type: "availabilitySave"; week: string; days: { day: string; available: boolean; note?: string }[]; notes?: string }
-  | { type: "caseAdd"; title: string; info?: string; assigned?: string }
+  | { type: "caseAdd"; title: string; info?: string; assigned?: string; filing_date?: string; confirmed_at?: string }
   | { type: "caseUpdate"; id: string; title?: string; info?: string; assigned?: string }
   | { type: "caseDelete"; id: string }
   | { type: "caseSave"; id: string; key: string; content: string }
@@ -665,6 +665,9 @@ export const portalAction = createServerFn({ method: "POST" })
         const title = String(a.title ?? "").trim().slice(0, 200);
         if (!title) throw new Error("Give the case a title.");
         const item = { id: crypto.randomUUID(), title, info: String(a.info ?? "").slice(0, 4000), assigned: a.assigned === "Jermaine" ? "Jermaine" : "Sara", form_k: !!a.form_k, sections: {} as Any, checks: {} as Any, notes: [] as Any[], log: [] as Any[], created_at: now(), updated_at: now() };
+        const isDay = (v: Any) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
+        if (isDay(a.filing_date)) (item as Any).filing_date = String(a.filing_date).slice(0, 10);
+        if (isDay(a.confirmed_at)) (item as Any).confirmed_at = String(a.confirmed_at).slice(0, 10);
         const { error } = await admin.from("clients").update({ portal_prefs: { ...prefs, cases: [item, ...list].slice(0, 100) } }).eq("id", cid);
         if (error) throw new Error("Cases aren't ready yet · please check back soon.");
         await admin.from("activity_log").insert({ client_id: cid, actor: "client", message: `added case: ${title}` });
@@ -686,6 +689,7 @@ export const portalAction = createServerFn({ method: "POST" })
           return c;
         }
         if (key === "filing_date") { c.filing_date = String(a.content ?? "").slice(0, 10); return c; }
+        if (key === "confirmed_at") { c.confirmed_at = String(a.content ?? "").slice(0, 10); return c; }
         if (key === "people") {
           try { c.people = JSON.parse(String(a.content ?? "[]")); } catch { c.people = []; }
           if (!Array.isArray(c.people)) c.people = [];

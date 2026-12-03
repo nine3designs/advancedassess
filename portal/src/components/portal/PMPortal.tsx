@@ -564,6 +564,136 @@ function AssignChip({ who }: { who: string }) {
 }
 const COL_ACCENT: Record<string, string> = { todo: "#e5484d", doing: "#f59a2b", done: "#2e9e5b" };
 
+export function AssessmentTracker({ p, act, viewer, go }: Any) {
+  const prefs = (p?.client?.portal_prefs ?? {}) as Any;
+  const all: Any[] = Array.isArray(prefs.cases) ? prefs.cases : [];
+  const scoped: Any[] = viewer === "Jermaine" ? all.filter((c: Any) => c.assigned === "Jermaine") : all;
+  const [addOpen, setAddOpen] = useState(false);
+  const [busyKey, setBusyKey] = useState("");
+  const day = (v: Any) => String(v ?? "").slice(0, 10);
+  const confirmedOf = (c: Any) => day(c?.confirmed_at) || day(c?.created_at);
+  const qaOf = (c: Any, slot: string) => day(c?.qa?.[`${slot}:date`]);
+  const active = scoped.filter((c: Any) => !c.completed_at);
+  const rows = [...scoped].sort((a: Any, b: Any) => (a.completed_at ? 1 : 0) - (b.completed_at ? 1 : 0) || String(a.filing_date || "9999-99-99").localeCompare(String(b.filing_date || "9999-99-99")));
+  const noFiling = active.filter((c: Any) => !c.filing_date).length;
+  const dueSoon = active.filter((c: Any) => c.filing_date && daysUntil(String(c.filing_date)) <= 21).length;
+  const save = async (id: string, key: string, val: string) => {
+    setBusyKey(id + key);
+    await act({ type: "caseSave", id, key, content: val }, "Date saved");
+    setBusyKey("");
+  };
+  const dateCell = (c: Any, key: string, value: string) => (
+    <Input type="date" value={value} disabled={!!c.completed_at || busyKey === c.id + key} onChange={(e: Any) => save(c.id, key, e.target.value)} className="h-8 w-[9rem] rounded-lg px-2 text-xs" />
+  );
+  return (
+    <div className="pm-card p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold">Assessment tracker</h2>
+          <p className="mt-1 text-xs text-[#5e5e5e]">Confirmed assessments · filing dates · interim &amp; final QA</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="pm-chip">{active.length} active</span>
+          {dueSoon > 0 && <span className="pm-chip orange">{dueSoon} filing within 3 weeks</span>}
+          {noFiling > 0 && <span className="pm-chip" style={{ background: "#fdecec", color: "#c53030" }}>{noFiling} need a filing date</span>}
+          <Button className="pm-btn h-9 px-4" onClick={() => setAddOpen(true)}><Plus className="h-3.5 w-3.5" /> Add assessment</Button>
+        </div>
+      </div>
+      {rows.length === 0 ? (
+        <p className="mt-4 rounded-2xl border border-dashed border-[#d5dade] px-4 py-8 text-center text-sm text-[#5e5e5e]">No assessments on the tracker yet · add a confirmed one to get started.</p>
+      ) : (
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full min-w-[46rem] border-separate border-spacing-y-1.5 text-sm">
+            <thead>
+              <tr className="text-[11px] uppercase tracking-wide text-[#7a828c]">
+                <th className="px-2 py-1 text-left font-semibold">Assessment</th>
+                <th className="px-2 py-1 text-left font-semibold">Assessor</th>
+                <th className="px-2 py-1 text-left font-semibold">Confirmed</th>
+                <th className="px-2 py-1 text-left font-semibold">Filing date</th>
+                <th className="px-2 py-1 text-left font-semibold">Interim QA</th>
+                <th className="px-2 py-1 text-left font-semibold">Final QA</th>
+                <th className="px-2 py-1 text-right font-semibold">Days</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((c: Any) => {
+                const fd = day(c.filing_date);
+                const tone = fd && !c.completed_at ? filingTone(fd) : null;
+                return (
+                  <tr key={c.id} className="bg-[#fbfbfc] [&>td]:border-y [&>td]:border-[#eceff2] [&>td:first-child]:rounded-l-xl [&>td:first-child]:border-l [&>td:last-child]:rounded-r-xl [&>td:last-child]:border-r">
+                    <td className="px-3 py-2">
+                      <div className="flex items-center gap-2">
+                        <span className="min-w-0 max-w-[16rem] truncate font-medium" title={c.title}>{c.title}</span>
+                        {c.completed_at ? <span className="pm-chip" style={{ background: "#e7f5ec", color: "#1d6b3a" }}>Complete</span> : null}
+                      </div>
+                    </td>
+                    <td className="px-3 py-2"><AssignChip who={c.assigned} /></td>
+                    <td className="px-3 py-2"><span className="text-xs text-[#5e5e5e]">{confirmedOf(c) ? fmtDue(confirmedOf(c)) : "—"}</span></td>
+                    <td className="px-3 py-2">{dateCell(c, "filing_date", fd)}</td>
+                    <td className="px-3 py-2">{dateCell(c, "qa:interim:date", qaOf(c, "interim"))}</td>
+                    <td className="px-3 py-2">{dateCell(c, "qa:final:date", qaOf(c, "final"))}</td>
+                    <td className="px-3 py-2 text-right">
+                      {fd && !c.completed_at && tone ? (
+                        <span className="inline-flex rounded-full px-2.5 py-1 text-[11px] font-bold" style={{ background: tone.bg, color: tone.c }}>{daysUntil(fd) < 0 ? `${Math.abs(daysUntil(fd))}d late` : `${daysUntil(fd)}d`}</span>
+                      ) : <span className="text-xs text-[#9aa0a6]">—</span>}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[11px] text-[#5e5e5e]">Dates save as you change them · open the full case from Cases.</p>
+        {go ? <button type="button" onClick={() => go("cases")} className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#f59a2b] hover:underline">Open cases <ArrowUpRight className="h-3.5 w-3.5" /></button> : null}
+      </div>
+      <Dialog open={addOpen} onOpenChange={setAddOpen}>
+        <DialogContent className="max-w-md">
+          <AddTrackerCase act={act} defaultWho={viewer === "Jermaine" ? "Jermaine" : "Sara"} onDone={() => setAddOpen(false)} />
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function AddTrackerCase({ act, defaultWho, onDone }: Any) {
+  const [title, setTitle] = useState("");
+  const [who, setWho] = useState(defaultWho === "Jermaine" ? "Jermaine" : "Sara");
+  const [confirmed, setConfirmed] = useState(londonDay(new Date().toISOString()));
+  const [filing, setFiling] = useState("");
+  const [busy, setBusy] = useState(false);
+  return (
+    <div>
+      <DialogHeader><DialogTitle>Add confirmed assessment</DialogTitle></DialogHeader>
+      <div className="mt-4 space-y-3">
+        <div className="space-y-1.5"><Label>Family / case name</Label><Input autoFocus value={title} onChange={(e: Any) => setTitle(e.target.value)} placeholder="e.g. Smith family" /></div>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1.5">
+            <Label>Assessor</Label>
+            <select value={who} onChange={(e: Any) => setWho(e.target.value)} className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm">
+              <option value="Sara">Sara</option>
+              <option value="Jermaine">Jermaine</option>
+            </select>
+          </div>
+          <div className="space-y-1.5"><Label>Confirmed on</Label><Input type="date" value={confirmed} onChange={(e: Any) => setConfirmed(e.target.value)} className="h-9" /></div>
+        </div>
+        <div className="space-y-1.5"><Label>Filing date</Label><Input type="date" value={filing} onChange={(e: Any) => setFiling(e.target.value)} className="h-9" /></div>
+      </div>
+      <div className="mt-5 flex justify-end gap-2">
+        <Button variant="ghost" type="button" onClick={onDone}>Cancel</Button>
+        <Button className="pm-btn" disabled={busy} onClick={async () => {
+          if (!title.trim()) { toast.error("Give the assessment a name."); return; }
+          setBusy(true);
+          const r = await act({ type: "caseAdd", title: title.trim(), assigned: who, confirmed_at: confirmed || undefined, filing_date: filing || undefined }, "Assessment added to the tracker");
+          setBusy(false);
+          if (r) onDone();
+        }}>{busy ? "Saving…" : "Add to tracker"}</Button>
+      </div>
+    </div>
+  );
+}
+
 export function Dashboard({ p, stats, weeks, maxWeek, rate, unbilledMins, running, viewer, go, act, onQuickAdd, onQuickUrgent }: Any) {
   const cards: Any[] = p.board ?? [];
   const open_ = cards.filter((c: Any) => c.status !== "done");
@@ -732,6 +862,8 @@ export function Dashboard({ p, stats, weeks, maxWeek, rate, unbilledMins, runnin
           ? <Tile icon={<FileText className="h-5 w-5" />} label="Unbilled" value={money((unbilledMins / 60) * rate)} sub={`${fmtMins(unbilledMins)} · ${money(rate)}/hr`} />
           : <Tile icon={<FileText className="h-5 w-5" />} label="Invoices" value={String(invNew.length)} sub={invNew.length ? "new to view" : "all caught up"} onClick={() => go("time")} />}
       </div>
+
+      <AssessmentTracker p={p} act={act} viewer={viewer} go={go} />
 
       {!isNat && (
         <div className="pm-card self-start p-6">
@@ -1074,6 +1206,9 @@ function JermDashboard({ p, rate, viewer, go, act }: Any) {
         <Tile icon={<ListTodo className="h-5 w-5" />} tone="dark" label="My tasks" value={String(openTasks.length)} sub="assigned to you" onClick={() => go("mytodo")} />
         <Tile icon={<FolderOpen className="h-5 w-5" />} tone="navy" label="My cases" value={String(cases.filter((c: Any) => !c.completed_at).length)} sub="assessments on your desk" onClick={() => go("cases")} />
       </div>
+
+      <AssessmentTracker p={p} act={act} viewer={viewer} go={go} />
+
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="pm-card flex flex-col items-center p-6">
           <div className="flex w-full items-center justify-between">
