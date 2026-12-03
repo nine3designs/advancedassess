@@ -512,19 +512,20 @@ export const PM_STYLES = `
 .pm .pm-navy-board .pm-col > div > button, .pm .pm-navy-board .pm-col .flex.items-center.gap-1\.5 button { background: rgba(255,255,255,.14) !important; color: #fff !important; }
 
 /* assessment tracker page · glass */
-.pm .pm-glasswrap { background: linear-gradient(135deg, #dbe3ea 0%, #e9eef2 46%, #eee6da 100%); border-radius: 1.75rem; padding: .85rem; }
+.pm .pm-glasswrap { background: radial-gradient(circle at 10% 6%, rgba(245,154,43,.20), transparent 44%), radial-gradient(circle at 92% 2%, rgba(13,28,52,.12), transparent 46%), linear-gradient(135deg, #d3dee7 0%, #e6edf2 46%, #e7dbc9 100%); border-radius: 1.75rem; padding: .85rem; }
 @media (min-width: 768px) { .pm .pm-glasswrap { padding: 1.4rem; } }
-.pm .pm-glass { background: rgba(255,255,255,.52); backdrop-filter: blur(18px) saturate(1.2); -webkit-backdrop-filter: blur(18px) saturate(1.2); border: 1px solid rgba(255,255,255,.8); border-radius: 1.5rem; box-shadow: 0 12px 40px rgba(13,28,52,.10), inset 0 1px 0 rgba(255,255,255,.7); }
+.pm .pm-glass { background: rgba(255,255,255,.40); backdrop-filter: blur(24px) saturate(1.35); -webkit-backdrop-filter: blur(24px) saturate(1.35); border: 1px solid rgba(255,255,255,.72); border-radius: 1.5rem; box-shadow: 0 14px 44px rgba(13,28,52,.12), inset 0 1px 0 rgba(255,255,255,.75); }
 .pm .pm-gpill { border-radius: 999px; border: 1px solid rgba(255,255,255,.85); background: rgba(255,255,255,.45); color: var(--pm-navy); font-size: .78rem; font-weight: 600; padding: .42rem .9rem; cursor: pointer; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); transition: background .15s ease, color .15s ease, box-shadow .15s ease; }
 .pm .pm-gpill:hover { background: rgba(255,255,255,.78); }
 .pm .pm-gpill.on { background: var(--pm-navy); color: #fff; border-color: transparent; box-shadow: 0 6px 18px rgba(13,28,52,.25); }
 .pm .pm-gchip { display: inline-flex; align-items: center; border-radius: 999px; padding: .34rem .72rem; font-size: .72rem; font-weight: 700; background: rgba(255,255,255,.6); border: 1px solid rgba(255,255,255,.85); color: var(--pm-navy); }
 .pm .pm-gtable { width: 100%; border-collapse: separate; border-spacing: 0 .45rem; }
 .pm .pm-gtable thead th { font-size: .68rem; letter-spacing: .06em; text-transform: uppercase; color: #64707d; text-align: left; font-weight: 700; padding: .2rem .6rem .4rem; }
-.pm .pm-gtable tbody td { background: rgba(255,255,255,.62); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-top: 1px solid rgba(255,255,255,.9); border-bottom: 1px solid rgba(255,255,255,.9); padding: .55rem .6rem; vertical-align: middle; }
+.pm .pm-gtable tbody td { background: rgba(255,255,255,.50); backdrop-filter: blur(10px) saturate(1.1); -webkit-backdrop-filter: blur(10px) saturate(1.1); border-top: 1px solid rgba(255,255,255,.85); border-bottom: 1px solid rgba(255,255,255,.85); padding: .55rem .6rem; vertical-align: middle; }
 .pm .pm-gtable tbody td:first-child { border-left: 1px solid rgba(255,255,255,.9); border-radius: .9rem 0 0 .9rem; }
 .pm .pm-gtable tbody td:last-child { border-right: 1px solid rgba(255,255,255,.9); border-radius: 0 .9rem .9rem 0; }
-.pm .pm-gtable tbody tr:hover td { background: rgba(255,255,255,.84); }
+.pm .pm-gtable tbody tr:hover td { background: rgba(255,255,255,.80); }
+.pm .pm-gtable td:last-child, .pm .pm-gtable th:last-child { padding-right: .85rem; white-space: nowrap; }
 .pm .pm-gtable input[type="date"] { background: rgba(255,255,255,.72); border: 1px solid rgba(13,28,52,.12); }
 .pm .pm-navy-board .pm-task { background: rgba(255,255,255,.62) !important; border: 1px solid rgba(13,28,52,.5) !important; color: #0d1c34; backdrop-filter: blur(14px) saturate(1.15); -webkit-backdrop-filter: blur(14px) saturate(1.15); }
 .pm .pm-navy-board .pm-task.important { background: rgba(255,247,237,.8) !important; }
@@ -673,7 +674,7 @@ export function AssessmentTracker({ p, act, viewer, go }: Any) {
                       <td>{dateCell(c, "qa:final:date", qaOf(c, "final"))}</td>
                       <td className="text-right">
                         {fd && !c.completed_at && tone ? (
-                          <span className="inline-flex rounded-full px-2.5 py-1 text-[11px] font-bold" style={{ background: tone.bg, color: tone.c }}>{daysUntil(fd) < 0 ? `${Math.abs(daysUntil(fd))}d late` : `${daysUntil(fd)}d`}</span>
+                          <span className="inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-[10.5px] font-bold" style={{ background: tone.bg, color: tone.c }}>{daysUntil(fd) < 0 ? `${Math.abs(daysUntil(fd))}d late` : `${daysUntil(fd)}d`}</span>
                         ) : <span className="text-xs text-[#9aa0a6]">—</span>}
                       </td>
                     </tr>
