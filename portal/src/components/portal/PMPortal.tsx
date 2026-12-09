@@ -2820,6 +2820,7 @@ const TEMPLATE_CARDS: { key: string; title: string; desc: string; kind: string; 
   { key: "mald", title: "MALD Template", desc: "The MALD® assessment report template — start every report from this.", kind: "Word", Icon: FileText },
   { key: "plan", title: "Assessment Plan Template", desc: "Complete within 7 days of instruction, then send to Sara to circulate.", kind: "Word", Icon: ClipboardList },
   { key: "evaluation", title: "MALD® Evaluation Table", desc: "Blank evaluation table — rate every area Green, Amber or Red with the parent.", kind: "Word", Icon: Check },
+  { key: "engagement", title: "Poor Engagement Letter", desc: "Send when appointments are missed — log the dates, next sessions and the filing deadline.", kind: "Word", Icon: Mail },
   { key: "signature", title: "My Email Signature", desc: "Your Advanced Assessment & Solutions email signature.", kind: "Signature", Icon: Mail },
   { key: "welcome", title: "Welcome Pack", desc: "The pack families receive at the start of an assessment.", kind: "PDF", Icon: FolderOpen },
   { key: "policies", title: "Policies", desc: "Advanced Assessment & Solutions policies and procedures.", kind: "PDF", Icon: ShieldCheck },
