@@ -3869,6 +3869,8 @@ export function TasksTab({ p, viewer, act }: { p: Any; viewer: string; act: Act 
   const open_ = cards.filter((c: Any) => c.status !== "done");
   const urg = open_.filter((c: Any) => c.important);
   const assigned = open_.filter((c: Any) => splitAssign(c.notes).who === "Natalie");
+  const assignedDoing = assigned.filter((c: Any) => c.status === "doing");
+  const assignedNew = assigned.filter((c: Any) => c.status !== "doing");
   const doneList = cards.filter((c: Any) => c.status === "done").sort((a: Any, b: Any) => String(b.updated_at).localeCompare(String(a.updated_at)));
   const sortDue = (list: Any[]) => [...list].sort((a: Any, b: Any) => ((b.important ? 1 : 0) - (a.important ? 1 : 0)) || String(a.due_date ?? "9999-99-99").localeCompare(String(b.due_date ?? "9999-99-99")) || Number(a.position) - Number(b.position));
 
@@ -3961,10 +3963,13 @@ export function TasksTab({ p, viewer, act }: { p: Any; viewer: string; act: Act 
         {stat("Completed tasks", doneList.length, "#2e9e5b", <Check className="h-5 w-5" />)}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className={viewAll ? "grid gap-4 lg:grid-cols-2" : "grid gap-4 md:grid-cols-2 xl:grid-cols-3"}>
         {viewAll
           ? panel("All outstanding tasks", "Every open task · nearest due first", sortDue(open_), "Nothing outstanding · all clear.", "#0d1c34")
-          : panel("Assigned to you", "Tasks with your name on · nearest due first", sortDue(assigned), "Nothing assigned to you right now.", "#0d1c34")}
+          : <>
+              {panel("New tasks", "Not started yet · nearest due first", sortDue(assignedNew), "Nothing new · your list is clear.", "#0d1c34")}
+              {panel("In progress", "Started · your name on it", sortDue(assignedDoing), "Nothing in progress right now.", "#f59a2b")}
+            </>}
         {panel("Urgent tasks", "Flagged · do these first", sortDue(urg), "Nothing urgent · good news.", "#e5484d")}
       </div>
 
