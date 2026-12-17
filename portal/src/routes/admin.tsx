@@ -849,7 +849,7 @@ function Availability({ act, days }: Any) {
             <h2 className="text-lg font-semibold">Your availability</h2>
             <p className="mt-1 text-sm text-[#5e5e5e]">Tap the days you're working, then set your hours for each day.</p>
           </div>
-          <span className="pm-chip">{monthDays.length} days \u00b7 {Math.round(monthHours)}h this month</span>
+          <span className="pm-chip">{monthDays.length} days · {Math.round(monthHours)}h this month</span>
         </div>
 
         <div className="mt-5 flex items-center justify-between">
@@ -870,7 +870,7 @@ function Availability({ act, days }: Any) {
             return (
               <button key={k} type="button" onClick={() => toggle(d)} className={`av-cell${v ? " on" : ""}${sel === k ? " sel" : ""}${k === todayKey ? " today" : ""}`}>
                 <span className="av-num">{d}</span>
-                {v ? <span className="av-hrs">{v.from}\u2013{v.to}</span> : <span className="av-hrs" style={{ opacity: 0 }}>\u00b7</span>}
+                {v ? <span className="av-hrs">{v.from}–{v.to}</span> : <span className="av-hrs" style={{ opacity: 0 }}>·</span>}
               </button>
             );
           })}
@@ -899,7 +899,7 @@ function Availability({ act, days }: Any) {
           <Button type="button" className="pm-btn h-9 px-4" disabled={busy} onClick={() => bulk(true)}>Clear month</Button>
           <Button type="button" className="pm-btn-orange h-9 px-4" disabled={mailing} onClick={emailSara}><Send className="h-3.5 w-3.5" /> {mailing ? "Sending\u2026" : "Email Sara"}</Button>
         </div>
-        <p className="mt-3 text-xs text-[#5e5e5e]">Everything saves as you go \u00b7 Sara sees the same calendar in her portal.</p>
+        <p className="mt-3 text-xs text-[#5e5e5e]">Everything saves as you go · Sara sees the same calendar in her portal.</p>
       </div>
     </div>
   );
