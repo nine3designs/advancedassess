@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowUpRight, ArrowLeft, ArrowRight, Bell, CalendarDays, Car, Check, ChevronDown, ChevronLeft, ChevronRight, Circle, ClipboardList, Clock, Eye, FileDown, FileText, Flag, FolderOpen, LayoutDashboard, ListTodo, Mail, Menu, Paperclip, Pencil, Play, Plus, ShieldCheck, Square, StickyNote, Trash2, Upload, X } from "lucide-react";
+import { ArrowUpRight, ArrowLeft, ArrowRight, Bell, CalendarDays, Car, Check, ChevronDown, ChevronLeft, ChevronRight, Circle, ClipboardList, Clock, Eye, FileDown, FileText, Flag, FolderOpen, LayoutDashboard, ListTodo, Mail, Menu, Paperclip, Pencil, Play, Plus, Repeat, ShieldCheck, Square, StickyNote, Trash2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { downloadInvoicePdf, downloadNotesPdf } from "@/lib/invoice-pdf";
 import { Button } from "@/components/ui/button";
@@ -31,6 +31,7 @@ export const TAB_ICONS: Record<string, Any> = {
   board: ClipboardList,
   tasks: ListTodo,
   mytodo: ListTodo,
+  weekly: Repeat,
   time: Clock,
   cal: CalendarDays,
   mileage: Car,
@@ -139,9 +140,9 @@ export function PMPortal({ p, token }: { p: Any; token: string | null }) {
   const rate = Number(prefs.rate ?? 17);
   const badge = p.client.home_kit?.badge as string | undefined;
 
-  const [tab, setTab] = useState<"dashboard" | "board" | "tasks" | "time" | "cal" | "mileage" | "notes" | "mytodo" | "cases" | "tracker">(() => {
+  const [tab, setTab] = useState<"dashboard" | "board" | "tasks" | "time" | "cal" | "mileage" | "notes" | "mytodo" | "cases" | "tracker" | "weekly">(() => {
     const t = new URLSearchParams(window.location.search).get("tab");
-    return ["board", "tasks", "time", "cal", "mileage", "notes", "mytodo", "cases", "tracker"].includes(t) ? (t as Any) : "dashboard";
+    return ["board", "tasks", "time", "cal", "mileage", "notes", "mytodo", "cases", "tracker", "weekly"].includes(t) ? (t as Any) : "dashboard";
   });
   const [boardAdd, setBoardAdd] = useState(false);
   const [boardAddUrgent, setBoardAddUrgent] = useState(false);
@@ -198,6 +199,7 @@ export function PMPortal({ p, token }: { p: Any; token: string | null }) {
   const tabs = viewer === "Natalie" ? [
     { v: "dashboard", l: "Dashboard" },
     { v: "tasks", l: "My Tasks" },
+    { v: "weekly", l: "Weekly Tasks" },
     { v: "cases", l: "Cases" },
     { v: "tracker", l: "Assessment Tracker" },
     { v: "assess", l: "Assessment Process" },
@@ -216,6 +218,7 @@ export function PMPortal({ p, token }: { p: Any; token: string | null }) {
   ] : [
     { v: "dashboard", l: "Dashboard" },
     { v: "mytodo", l: "My To Do" },
+    { v: "weekly", l: "Weekly Tasks" },
     { v: "cases", l: "Cases" },
     { v: "tracker", l: "Assessment Tracker" },
     { v: "assess", l: "Assessment Process" },
@@ -322,6 +325,7 @@ export function PMPortal({ p, token }: { p: Any; token: string | null }) {
         {tab === "mileage" && <MileageTab act={act} drivers={viewer === "Jermaine" ? ["Jermaine"] : undefined} entries={((p.client?.portal_prefs?.mileage ?? []) as Any[])} files={((p.deliverables ?? []) as Any[])} />}
         {tab === "notes" && viewer !== "Natalie" && <NotesTab act={act} jerm={viewer === "Jermaine"} notes={((p.client?.portal_prefs?.[viewer === "Jermaine" ? "jerm_notes" : "sara_notes"] ?? []) as Any[])} />}
         {tab === "mytodo" && viewer !== "Natalie" && <MyTodoTab p={p} viewer={viewer} act={act} />}
+        {tab === "weekly" && viewer !== "Jermaine" && <WeeklyTasksTab p={p} viewer={viewer} act={act} />}
         {tab === "cases" && <CasesTab p={p} viewer={viewer} act={act} />}
         {tab === "tracker" && <AssessmentTracker p={p} viewer={viewer} act={act} go={setTab} />}
         {tab === "assess" && <AssessmentsTab />}
@@ -3841,6 +3845,140 @@ const PMT_STYLES = `
 .pmt-due.over { background: rgba(192,57,43,.12); color: #c0392b; }
 .pmt-empty { border-radius: 1rem; border: 1px dashed #d5dade; padding: 1.5rem 1rem; text-align: center; font-size: .78rem; color: #5e5e5e; }
 `;
+
+const WEEKLY_DEFAULTS: { id: string; title: string; note?: string; assignee?: string }[] = [
+  { id: "flyers", title: "Email Flyers to Solicitors", note: "Send the current flyer out to the solicitor contact list" },
+  { id: "linkedin", title: "LinkedIn Post Planning", note: "Plan next week's LinkedIn posts" },
+  { id: "social", title: "Social Media Content Planning", note: "Plan the weekly social media content" },
+];
+
+const WEEK_STYLES = `
+.wk-hero { border-radius: 1.25rem; background: linear-gradient(135deg,#0c1c33 0%,#142d4a 55%,#1d3f63 100%); color:#fff; padding:1.4rem 1.5rem; }
+.wk-bar { margin-top:.9rem; height:.5rem; border-radius:999px; background:rgba(255,255,255,.18); overflow:hidden; }
+.wk-bar > span { display:block; height:100%; border-radius:999px; background:linear-gradient(90deg,#f59a2b,#ffc46b); transition:width .3s ease; }
+.wk-chip { display:inline-flex; align-items:center; gap:.35rem; border-radius:999px; background:rgba(255,255,255,.16); color:#fff; font-size:.7rem; font-weight:600; padding:.28rem .62rem; }
+.wk-row { display:flex; align-items:center; gap:.85rem; border-radius:1rem; background:#fff; border:1px solid #e6e8ea; padding:.9rem 1rem; transition:border-color .15s ease, box-shadow .15s ease; }
+.wk-row:hover { border-color:#cfd6dd; box-shadow:0 1px 3px rgba(13,28,52,.07); }
+.wk-row.on { background:#f3faf5; border-color:#bfe3cb; }
+.wk-tick { display:flex; height:1.6rem; width:1.6rem; flex:none; align-items:center; justify-content:center; border-radius:999px; border:2px solid #cfd6dd; background:#fff; color:#fff; transition:all .15s ease; }
+.wk-row.on .wk-tick { border-color:#2e9e5b; background:#2e9e5b; }
+.wk-title { font-size:.9rem; font-weight:600; color:#0d1c34; }
+.wk-row.on .wk-title { color:#4b5563; text-decoration:line-through; }
+.wk-meta { margin-top:.15rem; font-size:.72rem; color:#8d949c; }
+.wk-del { flex:none; display:flex; height:1.75rem; width:1.75rem; align-items:center; justify-content:center; border-radius:999px; color:#9aa0a6; }
+.wk-del:hover { background:#fdecea; color:#c0392b; }
+.wk-hist { display:flex; flex-wrap:wrap; gap:.4rem; }
+.wk-histchip { border-radius:999px; background:#f1f3f5; color:#4b5563; font-size:.7rem; font-weight:600; padding:.28rem .62rem; }
+`;
+
+export function WeeklyTasksTab({ p, viewer, act }: { p: Any; viewer: string; act: Act }) {
+  const saved = ((p.client?.portal_prefs?.weekly ?? {}) as Any);
+  const items: Any[] = Array.isArray(saved.items) && saved.items.length > 0 ? saved.items : WEEKLY_DEFAULTS;
+  const done: Any = saved.done && typeof saved.done === "object" ? saved.done : {};
+  const [title, setTitle] = useState("");
+  const [assignee, setAssignee] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [confirmDel, setConfirmDel] = useState<string | null>(null);
+
+  const dayLabel = (key: string) => new Date(key + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "Europe/London" });
+  const today = londonDay(new Date().toISOString());
+  const week = weekStart(today);
+  const weekDone: Any = done[week] && typeof done[week] === "object" ? done[week] : {};
+  const count = items.filter((i: Any) => weekDone[i.id]).length;
+  const pct = items.length ? Math.round((count / items.length) * 100) : 0;
+  const weekEndKey = (() => { const d = new Date(week + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + 6); return d.toISOString().slice(0, 10); })();
+  const history = Object.keys(done).filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k) && k !== week).sort().reverse().slice(0, 6);
+
+  const submit = async (e: Any) => {
+    e.preventDefault();
+    if (!title.trim() || busy) return;
+    setBusy(true);
+    const r = await act({ type: "weeklyAdd", title: title.trim(), assignee, actor: viewer }, "Weekly task added");
+    setBusy(false);
+    if (r) { setTitle(""); setAssignee(""); }
+  };
+
+  return (
+    <div className="space-y-4">
+      <style>{WEEK_STYLES}</style>
+
+      <div className="wk-hero">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="flex items-center gap-2 text-lg font-semibold">
+              <Repeat className="h-4 w-4" /> Weekly tasks
+            </h2>
+            <p className="mt-1 text-xs text-white/70">Recurring jobs · week of {dayLabel(week)} – {dayLabel(weekEndKey)} · ticks reset every Monday</p>
+          </div>
+          <span className="wk-chip"><Check className="h-3 w-3" /> {count} of {items.length} done</span>
+        </div>
+        <div className="wk-bar"><span style={{ width: `${pct}%` }} /></div>
+        <p className="mt-2 text-[11px] text-white/60">{count === items.length && items.length > 0 ? "All done for this week · nice work 🎉" : "Tick each one off as it's finished — both you and Natalie see the same list."}</p>
+      </div>
+
+      <div className="pm-card p-5">
+        <div className="flex items-center justify-between">
+          <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide"><span className="pm-dot" style={{ background: "#0d1c34" }} /> This week</h3>
+          <span className="pm-chip">{items.length}</span>
+        </div>
+        {items.length === 0 ? <p className="pmt-empty mt-3">No weekly tasks yet · add the first one below.</p> : (
+          <div className="mt-3 space-y-2">
+            {items.map((i: Any) => {
+              const rec = weekDone[i.id];
+              const on = !!rec;
+              return (
+                <div key={i.id} className={`wk-row${on ? " on" : ""}`}>
+                  <button type="button" aria-label={on ? `Mark ${i.title} as not done` : `Mark ${i.title} as done`} onClick={async () => { await act({ type: "weeklyToggle", id: i.id, on: !on, actor: viewer }, on ? "Unticked · back on this week's list" : "Tick · done for this week"); }} className="wk-tick">
+                    {on ? <Check className="h-3.5 w-3.5" /> : null}
+                  </button>
+                  <div className="min-w-0 flex-1">
+                    <p className="wk-title">{i.title}</p>
+                    <p className="wk-meta">
+                      {on ? `Done${rec?.by ? ` · ${rec.by}` : ""}${rec?.at ? ` · ${dayLabel(londonDay(rec.at))}` : ""}` : (i.note || "Not done yet this week")}
+                    </p>
+                  </div>
+                  {i.assignee ? <span className="pm-chip">{i.assignee}</span> : null}
+                  {confirmDel === i.id ? (
+                    <span className="flex flex-none items-center gap-1">
+                      <button type="button" onClick={async () => { setConfirmDel(null); await act({ type: "weeklyRemove", id: i.id }, "Weekly task removed"); }} className="rounded-full bg-[#fdecea] px-2.5 py-1 text-[11px] font-semibold text-[#c0392b]">Delete</button>
+                      <button type="button" onClick={() => setConfirmDel(null)} className="rounded-full px-2 py-1 text-[11px] font-semibold text-[#5e5e5e]">Cancel</button>
+                    </span>
+                  ) : (
+                    <button type="button" aria-label="Remove weekly task" title="Remove weekly task" onClick={() => setConfirmDel(i.id)} className="wk-del"><Trash2 className="h-3.5 w-3.5" /></button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        <form className="mt-4 flex flex-col gap-2 border-t border-[#eef0f2] pt-4 sm:flex-row" onSubmit={submit}>
+          <Input value={title} onChange={(e: Any) => setTitle(e.target.value)} placeholder="Add another weekly task…" className="h-10" maxLength={120} />
+          <select value={assignee} onChange={(e: Any) => setAssignee(e.target.value)} className="h-10 rounded-xl border border-[#d5dade] bg-white px-3 text-sm text-[#0d1c34]">
+            <option value="">Anyone</option>
+            <option value="Sara">Sara</option>
+            <option value="Natalie">Natalie</option>
+          </select>
+          <Button type="submit" className="pm-btn-orange h-10 px-6" disabled={busy || !title.trim()}>{busy ? "…" : "Add"}</Button>
+        </form>
+      </div>
+
+      {history.length > 0 && (
+        <div className="pm-card p-5">
+          <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide"><Clock className="h-4 w-4 text-[#5e5e5e]" /> Previous weeks</h3>
+          <div className="wk-hist mt-3">
+            {history.map((k) => {
+              const wk = done[k] && typeof done[k] === "object" ? done[k] : {};
+              const n = items.filter((i: Any) => wk[i.id]).length;
+              return <span key={k} className="wk-histchip">{dayLabel(k)} · {n}/{items.length}</span>;
+            })}
+          </div>
+          <p className="mt-3 text-xs text-[#5e5e5e]">History is kept for the last few weeks so you can see what slipped.</p>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function TasksTab({ p, viewer, act }: { p: Any; viewer: string; act: Act }) {
   const cards: Any[] = p.board ?? [];

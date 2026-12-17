@@ -176,7 +176,10 @@ type Action =
   | { type: "caseQaFileDelete"; id: string; slot: "interim" | "final" | "grammar"; kind: "report" | "amend"; fileId: string }
   | { type: "natNoteAdd"; text: string }
   | { type: "natNoteDelete"; id: string }
-  | { type: "mileageDoc"; dataUri: string; fileName: string };
+  | { type: "mileageDoc"; dataUri: string; fileName: string }
+  | { type: "weeklyToggle"; id: string; on: boolean; actor?: string }
+  | { type: "weeklyAdd"; title: string; assignee?: string; actor?: string }
+  | { type: "weeklyRemove"; id: string };
 
 export const portalAction = createServerFn({ method: "POST" })
   .inputValidator((d: Access & { action: Action }) => d)
@@ -645,6 +648,47 @@ export const portalAction = createServerFn({ method: "POST" })
       const list = (Array.isArray(prefs.nat_notes) ? prefs.nat_notes : []).filter((n: Any) => n?.id !== a.id);
       const { error } = await admin.from("clients").update({ portal_prefs: { ...prefs, nat_notes: list } }).eq("id", cid);
       if (error) throw new Error("Could not delete that note · please try again.");
+      return { ok: true };
+    }
+    if (a.type === "weeklyToggle" || a.type === "weeklyAdd" || a.type === "weeklyRemove") {
+      const { data: cur } = await admin.from("clients").select("portal_prefs").eq("id", cid).maybeSingle();
+      const prefs = (cur?.portal_prefs ?? {}) as Any;
+      const weekly = (prefs.weekly && typeof prefs.weekly === "object" ? prefs.weekly : {}) as Any;
+      const items: Any[] = Array.isArray(weekly.items) ? weekly.items : [];
+      const done: Any = (weekly.done && typeof weekly.done === "object" ? weekly.done : {}) as Any;
+      const todayKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date());
+      const wkStart = (() => {
+        const dt = new Date(todayKey + "T12:00:00Z");
+        const dow = (dt.getUTCDay() + 6) % 7;
+        dt.setUTCDate(dt.getUTCDate() - dow);
+        return dt.toISOString().slice(0, 10);
+      })();
+      const by = ["Sara", "Natalie", "Jermaine"].includes(String(a.actor)) ? String(a.actor) : "Sara";
+      if (a.type === "weeklyToggle") {
+        if (!items.some((i: Any) => i?.id === a.id)) throw new Error("That weekly task couldn't be found.");
+        const wk: Any = (done[wkStart] && typeof done[wkStart] === "object" ? done[wkStart] : {}) as Any;
+        if (a.on) wk[a.id] = { at: now(), by };
+        else delete wk[a.id];
+        done[wkStart] = wk;
+      }
+      if (a.type === "weeklyAdd") {
+        const title = String(a.title ?? "").trim();
+        if (!title) throw new Error("Give the weekly task a name first.");
+        if (items.length >= 40) throw new Error("That's a lot of weekly tasks \u00b7 remove one first.");
+        const who = ["Sara", "Natalie", "Jermaine"].includes(String(a.assignee)) ? String(a.assignee) : "";
+        items.push({ id: crypto.randomUUID().slice(0, 8), title: title.slice(0, 120), assignee: who, created_at: now() });
+      }
+      if (a.type === "weeklyRemove") {
+        const idx = items.findIndex((i: Any) => i?.id === a.id);
+        if (idx < 0) throw new Error("That weekly task couldn't be found.");
+        items.splice(idx, 1);
+        for (const k of Object.keys(done)) {
+          if (done[k] && typeof done[k] === "object") delete done[k][a.id];
+        }
+      }
+      for (const k of Object.keys(done).sort().reverse().slice(12)) delete done[k];
+      const { error } = await admin.from("clients").update({ portal_prefs: { ...prefs, weekly: { items, done, updated_at: now() } } }).eq("id", cid);
+      if (error) throw new Error("Could not save weekly tasks \u00b7 please try again.");
       return { ok: true };
     }
     if (a.type.startsWith("case")) {
