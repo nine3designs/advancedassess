@@ -179,7 +179,9 @@ type Action =
   | { type: "mileageDoc"; dataUri: string; fileName: string }
   | { type: "weeklyToggle"; id: string; on: boolean; actor?: string }
   | { type: "weeklyAdd"; title: string; assignee?: string; actor?: string }
-  | { type: "weeklyRemove"; id: string };
+  | { type: "weeklyRemove"; id: string }
+  | { type: "availDaySet"; day: string; from?: string; to?: string; note?: string; remove?: boolean }
+  | { type: "availDaysBulk"; days: string[]; from?: string; to?: string; remove?: boolean };
 
 export const portalAction = createServerFn({ method: "POST" })
   .inputValidator((d: Access & { action: Action }) => d)
@@ -689,6 +691,46 @@ export const portalAction = createServerFn({ method: "POST" })
       for (const k of Object.keys(done).sort().reverse().slice(12)) delete done[k];
       const { error } = await admin.from("clients").update({ portal_prefs: { ...prefs, weekly: { items, done, updated_at: now() } } }).eq("id", cid);
       if (error) throw new Error("Could not save weekly tasks \u00b7 please try again.");
+      return { ok: true };
+    }
+    if (a.type === "availDaySet" || a.type === "availDaysBulk") {
+      const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
+      const isTime = (s?: string) => !!s && /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
+      const { data: cur } = await admin.from("clients").select("portal_prefs").eq("id", cid).maybeSingle();
+      const prefs = (cur?.portal_prefs ?? {}) as Any;
+      const src = (prefs.avail_days && typeof prefs.avail_days === "object" ? prefs.avail_days : {}) as Any;
+      const map: Any = {};
+      for (const k of Object.keys(src)) {
+        const v = src[k];
+        if (isDay(k) && v && typeof v === "object") {
+          map[k] = { from: isTime(v.from) ? v.from : "09:00", to: isTime(v.to) ? v.to : "17:00", note: String(v.note ?? "").slice(0, 120) };
+        }
+      }
+      const put = (day: string, from?: string, to?: string, note?: string) => {
+        const f = isTime(from) ? String(from) : "09:00";
+        const t = isTime(to) ? String(to) : "17:00";
+        if (t <= f) throw new Error("The finish time needs to be after the start time.");
+        map[day] = { from: f, to: t, note: String(note ?? "").slice(0, 120) };
+      };
+      if (a.type === "availDaySet") {
+        const day = String(a.day ?? "");
+        if (!isDay(day)) throw new Error("Pick a valid day.");
+        if (a.remove) delete map[day];
+        else put(day, a.from, a.to, a.note);
+      } else {
+        const list = (Array.isArray(a.days) ? a.days : []).map((x: Any) => String(x ?? "")).filter(isDay).slice(0, 400);
+        if (list.length === 0) throw new Error("Pick at least one day.");
+        for (const day of list) {
+          if (a.remove) delete map[day];
+          else put(day, a.from, a.to);
+        }
+      }
+      const cutoff = new Date();
+      cutoff.setUTCDate(cutoff.getUTCDate() - 120);
+      const cutoffKey = cutoff.toISOString().slice(0, 10);
+      for (const k of Object.keys(map)) if (k < cutoffKey) delete map[k];
+      const { error } = await admin.from("clients").update({ portal_prefs: { ...prefs, avail_days: map, avail_updated: now() } }).eq("id", cid);
+      if (error) throw new Error("Could not save availability \u00b7 please try again.");
       return { ok: true };
     }
     if (a.type.startsWith("case")) {

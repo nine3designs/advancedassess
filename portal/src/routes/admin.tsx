@@ -216,7 +216,7 @@ function AdminShell({ act, data, onSignOut }: Any) {
         {tab === "tracker" && <AssessmentTracker p={data} viewer="Natalie" act={act} go={setTab as Any} />}
         {tab === "time" && <AdminTime act={act} entries={entries} running={running} cards={cards} unbilledMins={unbilledMins} rate={rate} />}
         {tab === "finance" && <Finance act={act} invoices={invoices} entries={doneEntries} unbilledMins={unbilledMins} rate={rate} client={data.client} board={cards} />}
-        {tab === "availability" && <Availability act={act} />}
+        {tab === "availability" && <Availability act={act} days={(data.client?.portal_prefs?.avail_days ?? {}) as Any} />}
       </main>
         <footer className="pm-foot">Advanced Assessment &amp; Solutions · HQ Projects Portal - Crafted by <a href="https://nine3designs.co.uk" target="_blank" rel="noreferrer">Nine3 Designs</a></footer>
       </div>
@@ -720,76 +720,187 @@ function InvoiceUpload({ act }: Any) {
 
 const EMAILS = ["sara@advancedassessmentandsolutions.co.uk", "advancedassessmentandsolutions@gmail.com"];
 
-function Availability({ act }: Any) {
-  const [week, setWeek] = useState(nextMonday);
-  const [rows, setRows] = useState(() => DAYS.map((d) => ({ day: d, available: false, note: "" })));
-  const [notes, setNotes] = useState("");
+const AV_STYLES = `
+.av-grid { display:grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap:.4rem; }
+.av-dow { text-align:center; font-size:.6rem; font-weight:700; letter-spacing:.07em; text-transform:uppercase; color:#9aa0a6; }
+.av-cell { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.1rem; min-height:3rem; border-radius:.85rem; border:1px solid #e6e8ea; background:#fff; padding:.3rem .12rem; transition:all .12s ease; }
+.av-cell:hover { border-color:#f59a2b; box-shadow:0 1px 4px rgba(13,28,52,.1); }
+.av-cell.blank { border-color:transparent; background:transparent; pointer-events:none; }
+.av-cell.on { background:linear-gradient(150deg,#fff6ea,#ffe7c9); border-color:#efae5e; }
+.av-cell.sel { box-shadow:0 0 0 2px var(--pm-navy); }
+.av-cell.today .av-num { color:#a35803; }
+.av-num { font-size:.8rem; font-weight:600; color:#1f2630; line-height:1.1; }
+.av-hrs { font-size:.54rem; font-weight:700; color:#a35803; letter-spacing:-.01em; }
+.av-panel { margin-top:1rem; border-radius:1rem; border:1px solid #e6e8ea; background:#fbfcfd; padding:1rem; }
+`;
+
+function Availability({ act, days }: Any) {
+  const clean = (src: Any) => {
+    const out: Record<string, { from: string; to: string; note: string }> = {};
+    if (src && typeof src === "object") {
+      for (const k of Object.keys(src)) {
+        const v = src[k];
+        if (/^\d{4}-\d{2}-\d{2}$/.test(k) && v && typeof v === "object") out[k] = { from: String(v.from ?? "09:00"), to: String(v.to ?? "17:00"), note: String(v.note ?? "") };
+      }
+    }
+    return out;
+  };
+  const [map, setMap] = useState<Record<string, { from: string; to: string; note: string }>>(() => clean(days));
+  const [off, setOff] = useState(0);
+  const [sel, setSel] = useState<string | null>(null);
+  const [from, setFrom] = useState("09:00");
+  const [to, setTo] = useState("17:00");
+  const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState(false);
-  const available = rows.filter((r) => r.available);
-  const weekLabel = (key: string) => new Date(key + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" });
-  const dayDate = (i: number) => { const d = new Date(week + "T12:00:00Z"); d.setDate(d.getDate() + i); return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Europe/London" }); };
+  const [mailing, setMailing] = useState(false);
+
+  const base = new Date();
+  base.setDate(1);
+  base.setMonth(base.getMonth() + off);
+  const y = base.getFullYear(), m = base.getMonth();
+  const monthKey = `${y}-${String(m + 1).padStart(2, "0")}`;
+  const label = base.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  const firstDow = (new Date(y, m, 1).getDay() + 6) % 7;
+  const daysInMonth = new Date(y, m + 1, 0).getDate();
+  const keyOf = (d: number) => `${monthKey}-${String(d).padStart(2, "0")}`;
+  const todayKey = londonDayKey(new Date());
+  const monthDays = Object.keys(map).filter((k) => k.startsWith(monthKey)).sort();
+  const hoursOf = (v: { from: string; to: string }) => {
+    const a = v.from.split(":").map(Number), b = v.to.split(":").map(Number);
+    return Math.max(0, (b[0] * 60 + (b[1] || 0)) - (a[0] * 60 + (a[1] || 0))) / 60;
+  };
+  const monthHours = monthDays.reduce((s, k) => s + hoursOf(map[k]), 0);
+  const selLabel = sel ? new Date(sel + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/London" }) : "";
+
+  const open = (k: string) => { setSel(k); setFrom(map[k]?.from ?? "09:00"); setTo(map[k]?.to ?? "17:00"); setNote(map[k]?.note ?? ""); };
+
+  const toggle = async (d: number) => {
+    const k = keyOf(d);
+    if (map[k]) { open(k); return; }
+    setMap((prev) => ({ ...prev, [k]: { from: "09:00", to: "17:00", note: "" } }));
+    open(k);
+    await act({ type: "availDaySet", day: k, from: "09:00", to: "17:00" }, null);
+  };
+
+  const saveDay = async () => {
+    if (!sel || busy) return;
+    if (to <= from) { toast.error("The finish time needs to be after the start time."); return; }
+    setBusy(true);
+    setMap((prev) => ({ ...prev, [sel]: { from, to, note } }));
+    await act({ type: "availDaySet", day: sel, from, to, note }, "Hours saved");
+    setBusy(false);
+  };
+
+  const clearDay = async () => {
+    if (!sel || busy) return;
+    setBusy(true);
+    const k = sel;
+    setMap((prev) => { const n = { ...prev }; delete n[k]; return n; });
+    await act({ type: "availDaySet", day: k, remove: true }, "Marked not available");
+    setBusy(false);
+  };
+
+  const bulk = async (remove: boolean) => {
+    if (busy) return;
+    const list = remove
+      ? monthDays
+      : Array.from({ length: daysInMonth }, (_, i) => i + 1).filter((d) => { const dow = new Date(y, m, d).getDay(); return dow >= 1 && dow <= 5; }).map(keyOf);
+    if (list.length === 0) { toast.error("Nothing marked in this month yet."); return; }
+    setBusy(true);
+    setMap((prev) => {
+      const n = { ...prev };
+      for (const k of list) { if (remove) delete n[k]; else n[k] = { from: "09:00", to: "17:00", note: "" }; }
+      return n;
+    });
+    await act({ type: "availDaysBulk", days: list, from: "09:00", to: "17:00", remove }, remove ? "Cleared this month" : `${list.length} weekdays marked available`);
+    setBusy(false);
+  };
+
   const message = () => {
-    const lines = rows.map((r, i) => `· ${r.day} ${dayDate(i)} - ${r.available ? `available${r.note ? ` (${r.note})` : ""}` : "not available"}`);
+    const lines = monthDays.map((k) => `\u00b7 ${new Date(k + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "Europe/London" })} \u2014 ${map[k].from}\u2013${map[k].to}${map[k].note ? ` (${map[k].note})` : ""}`);
     return [
       "Hi Sara,",
       "",
-      `Here's my availability for the week commencing Monday ${weekLabel(week)}:`,
+      `Here's my availability for ${label}:`,
       "",
-      ...lines,
-      notes.trim() ? "" : null,
-      notes.trim() ? `Notes: ${notes.trim()}` : null,
+      ...(lines.length ? lines : ["\u00b7 Nothing marked in yet"]),
       "",
       "Reply to this email or give me a shout to lock anything in.",
       "",
-      "Natalie · Nine3 Designs",
-    ].filter((x) => x !== null).join("\n");
+      "Natalie \u00b7 Nine3 Designs",
+    ].join("\n");
   };
-  const weekStarts = useMemo(() => [0, 1, 2, 3].map((n) => { const d = new Date(); const dow = (d.getDay() + 6) % 7; d.setDate(d.getDate() + (7 - dow) + n * 7); return londonDayKey(d); }), []);
+
+  const emailSara = async () => {
+    if (mailing) return;
+    setMailing(true);
+    const results = await Promise.allSettled(EMAILS.map((addr: string) => sendMail(addr, `Your availability \u00b7 ${label}`, message())));
+    setMailing(false);
+    if (results.some((x: Any) => x.status === "fulfilled" && x.value === true)) toast.success("Sara has been emailed your availability");
+    else toast.error("Couldn't send the email \u00b7 check with Sara.");
+  };
+
   return (
     <div className="space-y-5">
-      <form className="pm-card p-6 md:p-7" onSubmit={async (e) => {
-        e.preventDefault();
-        if (available.length === 0) { toast.error("Tick at least one day you're available."); return; }
-        setBusy(true);
-        const r = await act({ type: "availabilitySave", week, days: rows, notes: notes.trim() }, "Availability saved");
-        if (r) {
-          const body = message();
-          const results = await Promise.allSettled(EMAILS.map((to) => sendMail(to, `Your availability · w/c ${weekLabel(week)}`, body)));
-          if (results.some((x) => x.status === "fulfilled" && x.value === true)) { toast.success("Sara has been emailed your availability"); setSent(true); }
-          else toast.error("Saved, but the email may not have gone out · check with Sara.");
-        }
-        setBusy(false);
-      }}>
-        <h2 className="text-lg font-semibold">Submit your availability</h2>
-        <p className="mt-1 text-sm text-[#5e5e5e]">Pick the week, tick your days and Sara gets an email straight away.</p>
-        <div className="mt-5 space-y-1.5">
-          <Label>Week commencing</Label>
-          <div className="flex flex-wrap gap-2">
-            {weekStarts.map((k, i) => (
-              <button key={k} type="button" onClick={() => setWeek(k)} className={`pm-weekpick ${k === week ? "on" : ""}`}>{i === 0 ? "Next week" : `+${i} wk`} · {weekLabel(k).replace(/ \d{4}$/, "")}</button>
-            ))}
+      <style>{AV_STYLES}</style>
+      <div className="pm-card p-6 md:p-7">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold">Your availability</h2>
+            <p className="mt-1 text-sm text-[#5e5e5e]">Tap the days you're working, then set your hours for each day.</p>
+          </div>
+          <span className="pm-chip">{monthDays.length} days \u00b7 {Math.round(monthHours)}h this month</span>
+        </div>
+
+        <div className="mt-5 flex items-center justify-between">
+          <p className="text-sm font-semibold text-[#0d1c34]">{label}</p>
+          <div className="flex items-center gap-1.5">
+            <button type="button" aria-label="Previous month" onClick={() => setOff((o) => o - 1)} className="flex h-8 w-8 items-center justify-center rounded-full bg-[#eef0f2] text-[#1f2630] transition-colors hover:bg-[var(--pm-navy)] hover:text-white"><ChevronRight className="h-3.5 w-3.5 rotate-180" /></button>
+            <button type="button" onClick={() => { setOff(0); setSel(null); }} className="rounded-full bg-[#eef0f2] px-3 py-1.5 text-[11px] font-semibold text-[#1f2630] transition-colors hover:bg-[var(--pm-navy)] hover:text-white">Today</button>
+            <button type="button" aria-label="Next month" onClick={() => setOff((o) => o + 1)} className="flex h-8 w-8 items-center justify-center rounded-full bg-[#eef0f2] text-[#1f2630] transition-colors hover:bg-[var(--pm-navy)] hover:text-white"><ChevronRight className="h-3.5 w-3.5" /></button>
           </div>
         </div>
-        <div className="mt-4 grid gap-2 md:grid-cols-2">
-          {rows.map((r, i) => (
-            <div key={r.day} className={`pm-dayrow ${r.available ? "on" : ""}`}>
-              <button type="button" onClick={() => setRows(rows.map((x, j) => j === i ? { ...x, available: !x.available } : x))} className="pm-daycheck" aria-pressed={r.available}>
-                <span className="pm-daybox">{r.available ? <Check className="h-3.5 w-3.5" /> : null}</span>
-                <span className="text-sm font-medium">{r.day}</span>
-                <span className="text-xs text-[#5e5e5e]">{dayDate(i)}</span>
+
+        <div className="av-grid mt-3">
+          {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <span key={d} className="av-dow">{d}</span>)}
+          {Array.from({ length: firstDow }).map((_, i) => <span key={`b${i}`} className="av-cell blank" />)}
+          {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((d) => {
+            const k = keyOf(d);
+            const v = map[k];
+            return (
+              <button key={k} type="button" onClick={() => toggle(d)} className={`av-cell${v ? " on" : ""}${sel === k ? " sel" : ""}${k === todayKey ? " today" : ""}`}>
+                <span className="av-num">{d}</span>
+                {v ? <span className="av-hrs">{v.from}\u2013{v.to}</span> : <span className="av-hrs" style={{ opacity: 0 }}>\u00b7</span>}
               </button>
-              {r.available && <input value={r.note} onChange={(e) => setRows(rows.map((x, j) => j === i ? { ...x, note: e.target.value } : x))} placeholder="e.g. from 9am, mornings only" className="pm-daynote" />}
-            </div>
-          ))}
+            );
+          })}
         </div>
-        <div className="mt-4 space-y-1.5"><Label>Anything else? (optional)</Label><Textarea placeholder="e.g. Happy to do an evening call on Wednesday" value={notes} onChange={(e) => setNotes(e.target.value)} className="min-h-20" /></div>
-        <Button type="submit" className="pm-btn-orange mt-4 h-11 px-7" disabled={busy}>
-          {busy ? "Sending…" : <><Send className="h-4 w-4" /> Send to Sara</>}
-        </Button>
-        {sent && <p className="mt-2 flex items-center gap-1.5 text-xs text-[#5e5e5e]"><MailCheck className="h-3.5 w-3.5 text-[#d97406]" /> Email sent to Sara for {weekLabel(week)}</p>}
-      </form>
-      <p className="text-center text-xs text-[#5e5e5e]">Tip · availability is also saved in the portal so you can check back any time.</p>
+
+        {sel && (
+          <div className="av-panel">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-semibold text-[#0d1c34]">{selLabel}</p>
+              <button type="button" onClick={() => setSel(null)} className="text-[11px] font-semibold text-[#5e5e5e] hover:text-[#0d1c34]">Close</button>
+            </div>
+            <div className="mt-3 grid gap-3 sm:grid-cols-3">
+              <div className="space-y-1.5"><Label>From</Label><Input type="time" value={from} onChange={(e: Any) => setFrom(e.target.value)} /></div>
+              <div className="space-y-1.5"><Label>To</Label><Input type="time" value={to} onChange={(e: Any) => setTo(e.target.value)} /></div>
+              <div className="space-y-1.5"><Label>Note (optional)</Label><Input value={note} placeholder="e.g. mornings only" maxLength={120} onChange={(e: Any) => setNote(e.target.value)} /></div>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button type="button" className="pm-btn-orange h-10 px-5" disabled={busy} onClick={saveDay}>{busy ? "\u2026" : "Save hours"}</Button>
+              <Button type="button" className="pm-btn h-10 px-4" disabled={busy} onClick={clearDay}>Not available</Button>
+            </div>
+          </div>
+        )}
+
+        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#eef0f2] pt-4">
+          <Button type="button" className="pm-btn h-9 px-4" disabled={busy} onClick={() => bulk(false)}>Weekdays this month</Button>
+          <Button type="button" className="pm-btn h-9 px-4" disabled={busy} onClick={() => bulk(true)}>Clear month</Button>
+          <Button type="button" className="pm-btn-orange h-9 px-4" disabled={mailing} onClick={emailSara}><Send className="h-3.5 w-3.5" /> {mailing ? "Sending\u2026" : "Email Sara"}</Button>
+        </div>
+        <p className="mt-3 text-xs text-[#5e5e5e]">Everything saves as you go \u00b7 Sara sees the same calendar in her portal.</p>
+      </div>
     </div>
   );
 }

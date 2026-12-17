@@ -321,7 +321,7 @@ export function PMPortal({ p, token }: { p: Any; token: string | null }) {
         {tab === "board" && <Board p={p} viewer={viewer} act={act} go={setTab} autoAdd={boardAdd} onAutoAddDone={() => setBoardAdd(false)} autoAddUrgent={boardAddUrgent} onAutoAddUrgentDone={() => setBoardAddUrgent(false)} />}
         {tab === "tasks" && <TasksTab p={p} viewer={viewer} act={act} />}
         {tab === "time" && <TimeTab entries={entries} running={running} unbilledMins={unbilledMins} rate={rate} viewer={viewer} act={act} cards={cards} invoices={p.invoices} files={p.deliverables ?? []} client={p.client} />}
-        {tab === "cal" && viewer !== "Natalie" && <CalendarTab avail={(p.client?.portal_prefs?.availability ?? null) as Any} />}
+        {tab === "cal" && viewer !== "Natalie" && <CalendarTab avail={(p.client?.portal_prefs?.availability ?? null) as Any} days={(p.client?.portal_prefs?.avail_days ?? null) as Any} />}
         {tab === "mileage" && <MileageTab act={act} drivers={viewer === "Jermaine" ? ["Jermaine"] : undefined} entries={((p.client?.portal_prefs?.mileage ?? []) as Any[])} files={((p.deliverables ?? []) as Any[])} />}
         {tab === "notes" && viewer !== "Natalie" && <NotesTab act={act} jerm={viewer === "Jermaine"} notes={((p.client?.portal_prefs?.[viewer === "Jermaine" ? "jerm_notes" : "sara_notes"] ?? []) as Any[])} />}
         {tab === "mytodo" && viewer !== "Natalie" && <MyTodoTab p={p} viewer={viewer} act={act} />}
@@ -1159,7 +1159,7 @@ export function Dashboard({ p, stats, weeks, maxWeek, rate, unbilledMins, runnin
         </div>
         ) : null}
 
-        {isNat ? <MonthCalCard avail={(p.client?.portal_prefs?.availability ?? null) as Any} booked={((p.client?.portal_prefs?.booked ?? []) as Any[])} cta={false} onCircle={() => go("availability")} onToggleDay={toggleDay} /> : null}
+        {isNat ? <MonthCalCard avail={(p.client?.portal_prefs?.availability ?? null) as Any} booked={((p.client?.portal_prefs?.booked ?? []) as Any[])} days={(p.client?.portal_prefs?.avail_days ?? null) as Any} cta={false} onCircle={() => go("availability")} onToggleDay={toggleDay} /> : null}
         {isNat ? boardCard : null}
       </div>
       )}
@@ -1174,7 +1174,7 @@ const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Frid
 const POSTIT_COLOURS = ["#FFF3B0", "#FFDCE5", "#D9EEFF", "#DFF5D3", "#F1E4FF", "#FFE7CF"];
 const BOOK_CALL_URL = "https://calendar.google.com/calendar/u/0/r/eventedit?vcon=meet&dates=20261012T170000&hl=en&add=natalie@nine3designs.co.uk&text=Free%20discovery%20call%20with%20Nine3%20Designs&details=Free%2015-minute%20video%20call%20to%20discuss%20your%20project.%20Booked%20via%20nine3designs.co.uk";
 
-function MonthCal({ avail, large, booked, onToggleDay }: { avail: Any; large?: boolean; booked?: Any[]; onToggleDay?: (dow: number) => void }) {
+function MonthCal({ avail, large, booked, onToggleDay, days }: { avail: Any; large?: boolean; booked?: Any[]; onToggleDay?: (dow: number) => void; days?: Any }) {
   const [off, setOff] = useState(0);
   const base = new Date();
   base.setDate(1);
@@ -1184,6 +1184,8 @@ function MonthCal({ avail, large, booked, onToggleDay }: { avail: Any; large?: b
   const firstDow = (new Date(y, m, 1).getDay() + 6) % 7;
   const daysInMonth = new Date(y, m + 1, 0).getDate();
   const now = new Date();
+  const dayMap: Record<string, Any> = days && typeof days === "object" ? days : {};
+  const dkey = (d: number) => `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
   const availSet = new Set<string>();
   if (avail?.week_start && Array.isArray(avail.days)) {
     const ws = new Date(avail.week_start + "T12:00:00Z");
@@ -1209,12 +1211,15 @@ function MonthCal({ avail, large, booked, onToggleDay }: { avail: Any; large?: b
         {["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((d) => <span key={d} className="text-[10px] font-semibold uppercase tracking-wide text-[#9aa0a6]">{d}</span>)}
         {cells.map((d, i) => d === null ? <span key={`b${i}`} /> : (() => {
           const today = d === now.getDate() && m === now.getMonth() && y === now.getFullYear();
-          const isAvail = availSet.has(`${y}-${m}-${d}`);
+          const dk = dkey(d);
+          const info = dayMap[dk];
+          const hrs = info?.from && info?.to ? `${info.from}\u2013${info.to}` : "";
+          const isAvail = availSet.has(`${y}-${m}-${d}`) || !!info;
           const isBooked = bookedSet.has(`${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`);
           return (
             <span key={d} className={`flex flex-col items-center ${onToggleDay ? "cursor-pointer" : ""}`} onClick={onToggleDay ? () => onToggleDay(i % 7) : undefined}>
               <span title={isBooked ? "Booked call" : undefined} className={`flex items-center justify-center rounded-full ${large ? "h-9 w-9 text-sm" : "h-7 w-7 text-xs"} ${today ? "bg-[var(--pm-orange)] font-semibold text-[#3d2400]" : isAvail || isBooked ? "bg-[rgba(245,154,43,.14)] font-semibold text-[#a35803]" : "text-[#5e5e5e]"}`}>{d}</span>
-              <span className="pm-dot mt-0.5" style={{ width: ".4rem", height: ".4rem", background: isBooked ? (bookedWho.get(`${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`) === "Jermaine" ? "#0d1c34" : "#f59a2b") : isAvail ? "#f59a2b" : "transparent" }} />
+              {hrs && large ? <span className="mt-0.5 text-[9px] font-semibold text-[#a35803]">{hrs}</span> : <span className="pm-dot mt-0.5" style={{ width: ".4rem", height: ".4rem", background: isBooked ? (bookedWho.get(`${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`) === "Jermaine" ? "#0d1c34" : "#f59a2b") : isAvail ? "#f59a2b" : "transparent" }} />}
             </span>
           );
         })())}
@@ -1230,7 +1235,7 @@ function MonthCal({ avail, large, booked, onToggleDay }: { avail: Any; large?: b
   );
 }
 
-function MonthCalCard({ avail, booked, cta = true, onCircle, onToggleDay }: { avail: Any; booked?: Any[]; cta?: boolean; onCircle?: () => void; onToggleDay?: (dow: number) => void }) {
+function MonthCalCard({ avail, booked, days, cta = true, onCircle, onToggleDay }: { avail: Any; booked?: Any[]; days?: Any; cta?: boolean; onCircle?: () => void; onToggleDay?: (dow: number) => void }) {
   return (
     <div className="pm-card flex flex-col p-6">
       <div className="flex w-full items-center justify-between">
@@ -1238,7 +1243,7 @@ function MonthCalCard({ avail, booked, cta = true, onCircle, onToggleDay }: { av
         <button type="button" aria-label="Availability settings" onClick={onCircle} style={onCircle ? { cursor: "pointer" } : undefined}><span className="pm-circle"><CalendarDays className="h-4 w-4" /></span></button>
       </div>
       <div className="mt-3 flex-1">
-        <MonthCal avail={avail} booked={booked} onToggleDay={onToggleDay} />
+        <MonthCal avail={avail} booked={booked} days={days} onToggleDay={onToggleDay} />
       </div>
       {cta ? (
         <a href={BOOK_CALL_URL} target="_blank" rel="noreferrer" className="pm-btn-orange mt-4 inline-flex h-10 items-center justify-center gap-2 px-5 text-sm no-underline">
@@ -1249,25 +1254,50 @@ function MonthCalCard({ avail, booked, cta = true, onCircle, onToggleDay }: { av
   );
 }
 
-function CalendarTab({ avail }: { avail: Any }) {
+function CalendarTab({ avail, days }: { avail: Any; days?: Any }) {
+  const map: Record<string, Any> = days && typeof days === "object" ? days : {};
+  const today = londonDay(new Date().toISOString());
+  const upcoming = Object.keys(map)
+    .filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k) && k >= today && map[k]?.from && map[k]?.to)
+    .sort()
+    .slice(0, 10);
+  const dayFull = (k: string) => new Date(k + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "short", timeZone: "Europe/London" });
   return (
     <div className="space-y-4">
       <div className="pm-card p-6 md:p-8">
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-lg font-semibold">Calendar</h2>
-            <p className="mt-1 text-xs text-[#5e5e5e]">Your month at a glance</p>
+            <p className="mt-1 text-xs text-[#5e5e5e]">Natalie's availability · the days she's working and her hours</p>
           </div>
           <span className="pm-circle orange"><CalendarDays className="h-4 w-4" /></span>
         </div>
         <div className="mx-auto mt-6 max-w-xl">
-          <MonthCal avail={avail} large />
+          <MonthCal avail={avail} days={map} large />
         </div>
         <div className="mt-6 text-center">
           <a href={BOOK_CALL_URL} target="_blank" rel="noreferrer" className="pm-btn-orange inline-flex h-11 items-center justify-center gap-2 px-6 text-sm no-underline">
             <CalendarDays className="h-4 w-4" /> Book call with Natalie
           </a>
         </div>
+      </div>
+      <div className="pm-card p-6">
+        <div className="flex items-center justify-between">
+          <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide"><span className="pm-dot" style={{ background: "#f59a2b" }} /> Next available days</h3>
+          <span className="pm-chip">{upcoming.length}</span>
+        </div>
+        {upcoming.length === 0 ? (
+          <p className="pmt-empty mt-3">Nothing marked in yet · Natalie updates her days each month.</p>
+        ) : (
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            {upcoming.map((k) => (
+              <div key={k} className="flex items-center justify-between gap-2 rounded-xl border border-[#e6e8ea] bg-white px-3 py-2.5">
+                <span className="min-w-0 truncate text-sm font-medium text-[#1f2630]">{dayFull(k)}</span>
+                <span className="pm-chip flex-none">{map[k].from}–{map[k].to}</span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
