@@ -3884,9 +3884,11 @@ const WEEKLY_DEFAULTS: { id: string; title: string; note?: string; assignee?: st
 
 const WEEK_STYLES = `
 .wk-hero { border-radius: 1.25rem; background: linear-gradient(135deg,#0c1c33 0%,#142d4a 55%,#1d3f63 100%); color:#fff; padding:1.4rem 1.5rem; }
+.pm .wk-hero h2 { color:#fff; }
+.pm .wk-hero p { color: rgba(255,255,255,.78); }
 .wk-bar { margin-top:.9rem; height:.5rem; border-radius:999px; background:rgba(255,255,255,.18); overflow:hidden; }
 .wk-bar > span { display:block; height:100%; border-radius:999px; background:linear-gradient(90deg,#f59a2b,#ffc46b); transition:width .3s ease; }
-.wk-chip { display:inline-flex; align-items:center; gap:.35rem; border-radius:999px; background:rgba(255,255,255,.16); color:#fff; font-size:.7rem; font-weight:600; padding:.28rem .62rem; }
+.wk-chip { display:inline-flex; align-items:center; gap:.35rem; border-radius:999px; background:rgba(255,255,255,.24); border:1px solid rgba(255,255,255,.4); color:#fff; font-size:.7rem; font-weight:700; padding:.28rem .62rem; }
 .wk-row { display:flex; align-items:center; gap:.85rem; border-radius:1rem; background:#fff; border:1px solid #e6e8ea; padding:.9rem 1rem; transition:border-color .15s ease, box-shadow .15s ease; }
 .wk-row:hover { border-color:#cfd6dd; box-shadow:0 1px 3px rgba(13,28,52,.07); }
 .wk-row.on { background:#f3faf5; border-color:#bfe3cb; }
@@ -3938,12 +3940,12 @@ export function WeeklyTasksTab({ p, viewer, act }: { p: Any; viewer: string; act
             <h2 className="flex items-center gap-2 text-lg font-semibold">
               <Repeat className="h-4 w-4" /> Weekly tasks
             </h2>
-            <p className="mt-1 text-xs text-white/70">Recurring jobs · week of {dayLabel(week)} – {dayLabel(weekEndKey)} · ticks reset every Monday</p>
+            <p className="mt-1 text-xs">Recurring jobs · week of {dayLabel(week)} – {dayLabel(weekEndKey)} · ticks reset every Monday</p>
           </div>
           <span className="wk-chip"><Check className="h-3 w-3" /> {count} of {items.length} done</span>
         </div>
         <div className="wk-bar"><span style={{ width: `${pct}%` }} /></div>
-        <p className="mt-2 text-[11px] text-white/60">{count === items.length && items.length > 0 ? "All done for this week · nice work 🎉" : "Tick each one off as it's finished — both you and Natalie see the same list."}</p>
+        <p className="mt-2 text-[11px]">{count === items.length && items.length > 0 ? "All done for this week · nice work 🎉" : "Shared list — either of you can tick something off or add a new one."}</p>
       </div>
 
       <div className="pm-card p-5">
