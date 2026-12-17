@@ -656,7 +656,12 @@ export const portalAction = createServerFn({ method: "POST" })
       const { data: cur } = await admin.from("clients").select("portal_prefs").eq("id", cid).maybeSingle();
       const prefs = (cur?.portal_prefs ?? {}) as Any;
       const weekly = (prefs.weekly && typeof prefs.weekly === "object" ? prefs.weekly : {}) as Any;
-      const items: Any[] = Array.isArray(weekly.items) ? weekly.items : [];
+      const WEEKLY_SEED = [
+        { id: "flyers", title: "Email Flyers to Solicitors", note: "Send the current flyer out to the solicitor contact list", assignee: "", created_at: now() },
+        { id: "linkedin", title: "LinkedIn Post Planning", note: "Plan next week's LinkedIn posts", assignee: "", created_at: now() },
+        { id: "social", title: "Social Media Content Planning", note: "Plan the weekly social media content", assignee: "", created_at: now() },
+      ];
+      const items: Any[] = Array.isArray(weekly.items) && weekly.items.length > 0 ? weekly.items : WEEKLY_SEED;
       const done: Any = (weekly.done && typeof weekly.done === "object" ? weekly.done : {}) as Any;
       const todayKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date());
       const wkStart = (() => {
