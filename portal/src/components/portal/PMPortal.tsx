@@ -2099,12 +2099,16 @@ const DEFAULT_PEOPLE = [{ role: "child" }, { role: "child" }, { role: "adult" },
 
 function PeopleEditor({ c, act, onLive }: Any) {
   const people: Any[] = Array.isArray(c.people) ? c.people : [];
-  const namesOk = (list: Any[]) => ({
+  const okFor = (list: Any[], deadline: string) => ({
     adult: list.some((p: Any) => p?.role !== "child" && String(p?.name ?? "").trim().length > 0),
     child: list.some((p: Any) => p?.role === "child" && String(p?.name ?? "").trim().length > 0),
+    deadline: /^\d{4}-\d{2}-\d{2}$/.test(String(deadline ?? "")),
   });
-  const [liveOk, setLiveOk] = useState(() => namesOk(people));
-  const bump = (list: Any[]) => { const v = namesOk(list); setLiveOk(v); if (onLive) onLive(v); };
+  const [curList, setCurList] = useState<Any[]>(() => people);
+  const [deadline, setDeadline] = useState(String(c?.filing_date ?? ""));
+  const [liveOk, setLiveOk] = useState(() => okFor(people, String(c?.filing_date ?? "")));
+  const report = (v: Any) => { setLiveOk(v); if (onLive) onLive(v); };
+  const bump = (list: Any[], dl: string = deadline) => { setCurList(list); report(okFor(list, dl)); };
   const [busy, setBusy] = useState(false);
   const [noteText, setNoteText] = useState(String(c?.sections?.details ?? ""));
   const [noteBusy, setNoteBusy] = useState(false);
@@ -2112,6 +2116,7 @@ function PeopleEditor({ c, act, onLive }: Any) {
   const savePeople = async (list: Any[]) => { setBusy(true); await act({ type: "caseSave", id: c.id, key: "people", content: JSON.stringify(list) }, "Details saved"); setBusy(false); };
   const base = () => (people.length ? [...people] : DEFAULT_PEOPLE.map((x: Any) => ({ ...x, name: "", dob: "", address: "" })));
   const setP = (i: number, patch: Any) => { const list = base(); list[i] = { ...list[i], ...patch }; if (patch.name !== undefined) bump(list); savePeople(list); };
+  const setDeadlineSave = async (v: string) => { setDeadline(v); bump(curList, v); await act({ type: "caseSave", id: c.id, key: "filing_date", content: v }, v ? "Filing deadline saved" : "Filing deadline cleared"); };
   const addP = (role: string) => { const list = [...base(), { role, name: "", dob: "", address: "" }]; bump(list); savePeople(list); };
   const delP = (i: number) => { const list = base().filter((_x: Any, k: number) => k !== i); bump(list); savePeople(list); };
   const shown: Any[] = people.length ? people : DEFAULT_PEOPLE;
@@ -2120,12 +2125,25 @@ function PeopleEditor({ c, act, onLive }: Any) {
     <div className="pm-card p-5">
       <h3 className="text-lg font-semibold">Basic Details &amp; Contact Info</h3>
       <p className="mt-1 text-xs text-[#5e5e5e]">Names, ages, addresses, contact details · who's who in the family</p>
-      {!(liveOk.adult && liveOk.child) && (
-        <div className="mt-3 rounded-xl border border-[#f2c9a0] bg-[#fff7ec] px-4 py-3 text-xs text-[#8a4b06]">
-          <p className="font-semibold">Required to move on</p>
-          <p className="mt-1">Add {!liveOk.adult && !liveOk.child ? "a parent/carer name and a child's name" : !liveOk.adult ? "a parent/carer name" : "a child's name"} below — you can&apos;t go to the next section until both are filled in.</p>
-        </div>
-      )}
+      {(() => {
+        const miss: string[] = [];
+        if (!liveOk.deadline) miss.push("the filing deadline");
+        if (!liveOk.adult) miss.push("a parent/carer name");
+        if (!liveOk.child) miss.push("a child's name");
+        if (!miss.length) return null;
+        const txt = miss.length === 1 ? miss[0] : `${miss.slice(0, -1).join(", ")} and ${miss[miss.length - 1]}`;
+        return (
+          <div className="mt-3 rounded-xl border border-[#f2c9a0] bg-[#fff7ec] px-4 py-3 text-xs text-[#8a4b06]">
+            <p className="font-semibold">Required to move on</p>
+            <p className="mt-1">Add {txt} below — you can&apos;t go to the next section until {miss.length === 1 ? "it's" : "they're"} filled in.</p>
+          </div>
+        );
+      })()}
+      <div className="mt-4 rounded-2xl border border-[#e6e8ea] bg-white p-4">
+        <Label>Filing deadline<span className="text-destructive"> *</span></Label>
+        <Input type="date" value={deadline} onChange={(e: Any) => setDeadlineSave(e.target.value)} className="mt-1.5 h-9 max-w-52" />
+        {liveOk.deadline ? (() => { const t = filingTone(deadline); return <span className="mt-2 inline-flex rounded-full font-bold" style={{ background: t.bg, color: t.c, fontSize: "0.8rem", padding: ".25rem .7rem" }}>{daysUntil(deadline) < 0 ? `filed ${Math.abs(daysUntil(deadline))} days ago` : `${daysUntil(deadline)} days · ${t.label}`}</span>; })() : null}
+      </div>
       <div className="mt-4 space-y-3">
         {shown.map((pp: Any, i: number) => {
           const label = pp.role === "adult" ? `Parent/Carer ${++an}` : `Child ${++cn}`;
@@ -2511,7 +2529,7 @@ function SectionEditor({ c, act, skey, label, hint, rows }: Any) {
 
 function CaseDetail({ c, act, viewer, onBack }: Any) {
   const [sel, setSel] = useState("home");
-  const [liveNames, setLiveNames] = useState<{ adult: boolean; child: boolean } | null>(null);
+  const [liveNames, setLiveNames] = useState<{ adult: boolean; child: boolean; deadline: boolean } | null>(null);
   useEffect(() => { setLiveNames(null); }, [c.id]);
   const [maldOpen, setMaldOpen] = useState(true);
   const [noteText, setNoteText] = useState("");
@@ -2528,10 +2546,11 @@ function CaseDetail({ c, act, viewer, onBack }: Any) {
     const ppl: Any[] = Array.isArray(c.people) ? c.people : [];
     return ppl.some((p: Any) => p?.role !== "child" && String(p?.name ?? "").trim().length > 0) && ppl.some((p: Any) => p?.role === "child" && String(p?.name ?? "").trim().length > 0);
   })();
-  const namesOkNow = liveNames ? (liveNames.adult && liveNames.child) : serverNamesOk;
+  const serverDeadlineOk = /^\d{4}-\d{2}-\d{2}$/.test(String(c?.filing_date ?? ""));
+  const namesOkNow = liveNames ? (liveNames.adult && liveNames.child && liveNames.deadline) : (serverNamesOk && serverDeadlineOk);
   const go = (key: string) => {
     if (sel === "details" && key !== "details" && viewer === "Sara" && !namesOkNow) {
-      toast.error("Add a parent/carer name and a child's name before moving on.");
+      toast.error("Add the filing deadline, a parent/carer name and a child's name before moving on.");
       return;
     }
     setSel(key);
