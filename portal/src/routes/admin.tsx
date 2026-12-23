@@ -15,7 +15,7 @@ import { StatusBadge } from "@/components/common";
 import { supabase } from "@/integrations/supabase/client";
 import { portalAction, getPortal } from "@/lib/portal.functions";
 import { downloadInvoicePdf } from "@/lib/invoice-pdf";
-import { Dashboard, Board, TasksTab, WeeklyTasksTab, CasesTab, AssessmentTracker, InvoiceSheet, PM_STYLES, TAB_ICONS } from "@/components/portal/PMPortal";
+import { Dashboard, Board, TasksTab, WeeklyTasksTab, CasesTab, AssessmentTracker, InvoiceSheet, PM_STYLES, TAB_ICONS, optimisticPortalPatch } from "@/components/portal/PMPortal";
 import { InvoiceDocument } from "@/components/portal/InvoiceDocument";
 import { effectiveStatus, fmtDate, invoiceTotals, money, type LineItem } from "@/lib/format";
 import { fmtMinsLabel, londonDayKey } from "@/lib/admin-utils";
@@ -76,12 +76,18 @@ function AdminPage() {
   }, []);
 
   const act: Any = async (action: Any, success?: string) => {
+    const next = optimisticPortalPatch(data, action);
+    if (next) setData(next);
     try {
       const r = await act0({ data: { token: TOKEN, action } });
-      await refresh();
+      void refresh();
       if (success) toast.success(success);
       return r;
-    } catch (e) { toast.error((e as Error).message); return null; }
+    } catch (e) {
+      if (next) void refresh();
+      toast.error((e as Error).message);
+      return null;
+    }
   };
 
   if (state === "checking") return <div className="grid min-h-screen place-items-center bg-[#eef0f2] font-sans text-sm text-[#5e5e5e]">Checking your access…</div>;

@@ -79,6 +79,51 @@ function relDay(iso: string) {
 
 export type Act = (action: Any, success?: string) => Promise<Any | null>;
 
+/* Instantly update the cached portal payload for deletes so the row vanishes the moment it's tapped.
+   Returns the patched payload (or null when the action isn't a delete). The real refetch reconciles after. */
+export function optimisticPortalPatch(p: Any, action: Any): Any | null {
+  if (!p || !action || !action.type) return null;
+  const prefs: Any = (p.client?.portal_prefs ?? {});
+  const withPrefs = (patch: Any) => ({ ...p, client: { ...(p.client ?? {}), portal_prefs: { ...prefs, ...patch } } });
+  const drop = (list: Any, id: Any) => (Array.isArray(list) ? list : []).filter((x: Any) => String(x?.id) !== String(id));
+  const casesList = (): Any[] => (Array.isArray(prefs.cases) ? prefs.cases : []);
+  const patchCase = (id: Any, fn: (c: Any) => Any) => withPrefs({ cases: casesList().map((c: Any) => (String(c?.id) === String(id) ? fn({ ...c }) : c)) });
+  const id = String(action.id ?? "");
+  switch (String(action.type)) {
+    case "timeDelete": {
+      const tc: Any = (prefs.time_cases && typeof prefs.time_cases === "object") ? { ...prefs.time_cases } : null;
+      if (tc) delete tc[id];
+      const base = { ...p, time: drop(p.time, action.id) };
+      return tc ? { ...base, client: { ...p.client, portal_prefs: { ...prefs, time_cases: tc } } } : base;
+    }
+    case "mileageDelete": return withPrefs({ mileage: drop(prefs.mileage, action.id) });
+    case "noteDelete": { const k = action.store === "jerm" ? "jerm_notes" : "sara_notes"; return withPrefs({ [k]: drop(prefs[k], action.id) }); }
+    case "natNoteDelete": return withPrefs({ nat_notes: drop(prefs.nat_notes, action.id) });
+    case "deleteFile": return { ...p, deliverables: drop(p.deliverables, action.id) };
+    case "cardDelete": return { ...p, board: drop(p.board, action.id), archived: drop(p.archived, action.id) };
+    case "taskDelete": return { ...p, tasks: drop(p.tasks, action.id) };
+    case "caseDelete": return withPrefs({ cases: casesList().filter((c: Any) => String(c?.id) !== id) });
+    case "caseNoteDelete": return patchCase(action.id, (c) => ({ ...c, notes: drop(c.notes, action.noteId) }));
+    case "caseLogDelete": return patchCase(action.id, (c) => ({ ...c, log: drop(c.log, action.logId) }));
+    case "caseQaFileDelete": {
+      const slot = action.slot === "final" ? "final" : action.slot === "grammar" ? "grammar" : "interim";
+      const kind = action.kind === "amend" ? "amend" : "report";
+      return patchCase(action.id, (c) => { const k = `${slot}:${kind}`; const qa = { ...(c.qa ?? {}) }; qa[k] = drop(qa[k], action.fileId); return { ...c, qa }; });
+    }
+    case "weeklyRemove": {
+      const w: Any = (prefs.weekly && typeof prefs.weekly === "object") ? prefs.weekly : {};
+      const src: Any[] = Array.isArray(w.items) && w.items.length ? w.items : WEEKLY_DEFAULTS;
+      const items = src.filter((i: Any) => String(i?.id) !== id);
+      const done: Any = { ...(w.done && typeof w.done === "object" ? w.done : {}) };
+      for (const k of Object.keys(done)) {
+        if (done[k] && typeof done[k] === "object" && done[k][id] !== undefined) { const d = { ...done[k] }; delete d[id]; done[k] = d; }
+      }
+      return withPrefs({ weekly: { ...w, items, done } });
+    }
+    default: return null;
+  }
+}
+
 export function openFileHref(href: string, download?: string) {
   const click = (u: string, target?: string) => {
     const a = document.createElement("a");
@@ -109,12 +154,19 @@ export function PMPortal({ p, token }: { p: Any; token: string | null }) {
   const act0 = useServerFn(portalAction);
   const qc = useQueryClient();
   const act: Act = async (action, success) => {
+    const key = ["portal", token];
+    const next = optimisticPortalPatch(qc.getQueryData(key), action);
+    if (next) qc.setQueryData(key, next);
     try {
       const r = await act0({ data: { token, action } });
-      await qc.invalidateQueries({ queryKey: ["portal", token] });
+      void qc.invalidateQueries({ queryKey: key });
       if (success) toast.success(success);
       return r;
-    } catch (e) { toast.error((e as Error).message); return null; }
+    } catch (e) {
+      if (next) void qc.invalidateQueries({ queryKey: key });
+      toast.error((e as Error).message);
+      return null;
+    }
   };
 
   const jermTokenKey = String((p.client?.portal_prefs ?? {}).jermaine_token ?? "").trim().toLowerCase();
@@ -395,6 +447,7 @@ export const PM_STYLES = `
 .pm .pm-btn:hover { background: var(--pm-navy2) !important; transform: translateY(-1px); box-shadow: 0 8px 20px rgba(13,28,52,.25); }
 .pm .pm-btn-orange { background: var(--pm-orange) !important; color: #3d2400 !important; border-radius: 999px !important; font-weight: 500 !important; font-size: .875rem !important; transition: background .15s ease, transform .15s ease, box-shadow .15s ease !important; }
 .pm .pm-btn-orange:hover { background: var(--pm-orange-deep) !important; color: #fff !important; transform: translateY(-1px); box-shadow: 0 8px 20px rgba(217,116,6,.30); }
+.pm .pm-btn:active, .pm .pm-btn-orange:active, .pm .pm-btn-green:active { transform: scale(.97) !important; }
 .pm .pm-btn-sm { font-size: .76rem !important; padding-left: .7rem !important; padding-right: .7rem !important; gap: .3rem; }
 .pm .pm-filebtn { display: inline-flex; align-items: center; gap: .35rem; border-radius: 999px; border: 1px solid var(--pm-line); background: #fff; color: var(--pm-ink); font-size: .74rem; font-weight: 600; padding: .35rem .85rem; transition: border-color .15s ease, box-shadow .15s ease, color .15s ease; cursor: pointer; }
 .pm .pm-filebtn:hover { border-color: var(--pm-orange); color: var(--pm-orange-deep); box-shadow: 0 4px 14px rgba(217,116,6,.16); }
@@ -3508,7 +3561,7 @@ export function Board({ p, viewer, act, go, autoAdd, onAutoAddDone, autoAddUrgen
 function IconBtn({ children, label, onClick, disabled, danger }: { children: Any; label: string; onClick: () => void; disabled?: boolean; danger?: boolean }) {
   return (
     <button type="button" aria-label={label} title={label} disabled={disabled} onClick={onClick}
-      className={`flex h-7 w-7 items-center justify-center rounded-full text-[#5e5e5e] hover:bg-[#e7eaee] hover:text-[#0d1c34] disabled:opacity-30 ${danger ? "bg-[#fdecea] text-[#c0392b]" : ""}`}>
+      className={`flex h-7 w-7 items-center justify-center rounded-full text-[#5e5e5e] transition duration-150 hover:bg-[#e7eaee] hover:text-[#0d1c34] active:scale-90 disabled:opacity-30 ${danger ? "bg-[#fdecea] text-[#c0392b] ring-2 ring-[#f5b7b1] animate-pulse" : ""}`}>
       {children}
     </button>
   );
