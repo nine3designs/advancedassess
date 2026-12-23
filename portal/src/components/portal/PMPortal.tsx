@@ -1,5 +1,5 @@
 // mobile layout pass: tracker cards + dashboard stacking
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowUpRight, ArrowLeft, ArrowRight, Bell, CalendarDays, Car, Check, ChevronDown, ChevronLeft, ChevronRight, Circle, ClipboardList, Clock, Eye, FileDown, FileText, Flag, FolderOpen, LayoutDashboard, ListTodo, Mail, Menu, Paperclip, Pencil, Play, Plus, Repeat, ShieldCheck, Square, StickyNote, Trash2, Upload, X } from "lucide-react";
@@ -322,7 +322,7 @@ export function PMPortal({ p, token }: { p: Any; token: string | null }) {
         {tab === "tasks" && <TasksTab p={p} viewer={viewer} act={act} />}
         {tab === "time" && <TimeTab entries={entries} running={running} unbilledMins={unbilledMins} rate={rate} viewer={viewer} act={act} cards={cards} invoices={p.invoices} files={p.deliverables ?? []} client={p.client} />}
         {tab === "cal" && viewer !== "Natalie" && <CalendarTab avail={(p.client?.portal_prefs?.availability ?? null) as Any} days={(p.client?.portal_prefs?.avail_days ?? null) as Any} />}
-        {tab === "mileage" && <MileageTab act={act} drivers={viewer === "Jermaine" ? ["Jermaine"] : undefined} entries={((p.client?.portal_prefs?.mileage ?? []) as Any[])} files={((p.deliverables ?? []) as Any[])} />}
+        {tab === "mileage" && <MileageTab act={act} drivers={viewer === "Jermaine" ? ["Jermaine"] : undefined} entries={((p.client?.portal_prefs?.mileage ?? []) as Any[])} files={((p.deliverables ?? []) as Any[])} caseOpts={viewer === "Jermaine" ? jermCaseOpts(p.client?.portal_prefs) : undefined} caseNames={viewer === "Jermaine" ? caseNameMap(p.client?.portal_prefs) : undefined} />}
         {tab === "notes" && viewer !== "Natalie" && <NotesTab act={act} jerm={viewer === "Jermaine"} notes={((p.client?.portal_prefs?.[viewer === "Jermaine" ? "jerm_notes" : "sara_notes"] ?? []) as Any[])} />}
         {tab === "mytodo" && viewer !== "Natalie" && <MyTodoTab p={p} viewer={viewer} act={act} />}
         {tab === "weekly" && viewer !== "Jermaine" && <WeeklyTasksTab p={p} viewer={viewer} act={act} />}
@@ -2938,8 +2938,23 @@ export function TemplatesTab({ saved }: { saved?: Any[] }) {
     </div>
   );
 }
+function jermCaseOpts(prefs: Any) {
+  const all: Any[] = Array.isArray(prefs?.cases) ? prefs.cases : [];
+  const mine = all.filter((c: Any) => c.assigned === "Jermaine" && !c.completed_at);
+  return mine.length ? mine : all.filter((c: Any) => !c.completed_at);
+}
 
-function MileageTab({ act, entries, files, drivers }: { act: Act; entries: Any[]; files?: Any[]; drivers?: string[] }) {
+function caseNameMap(prefs: Any) {
+  const out: Record<string, string> = {};
+  for (const c of (Array.isArray(prefs?.cases) ? prefs.cases : [])) if (c?.id) out[String(c.id)] = String(c.title ?? "Case");
+  return out;
+}
+
+function jermAmount(minutes: number, rate: number) {
+  return rate > 0 ? (Number(minutes || 0) / 60) * rate : 0;
+}
+
+function MileageTab({ act, entries, files, drivers, caseOpts, caseNames }: { act: Act; entries: Any[]; files?: Any[]; drivers?: string[]; caseOpts?: Any[]; caseNames?: Record<string, string> }) {
   const DRIVERS: string[] = drivers && drivers.length ? drivers : ["Sara", "Kieron"];
   const docs = (files ?? []).filter((f: Any) => f.kind === "mileage-doc");
   const [docBusy, setDocBusy] = useState(false);
@@ -2958,6 +2973,14 @@ function MileageTab({ act, entries, files, drivers }: { act: Act; entries: Any[]
   const [miles, setMiles] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
+  const [caseId, setCaseId] = useState("");
+  const [edit, setEdit] = useState<Any | null>(null);
+  const [edDate, setEdDate] = useState("");
+  const [edMiles, setEdMiles] = useState("");
+  const [edDesc, setEdDesc] = useState("");
+  const [edCase, setEdCase] = useState("");
+  const CO: Any[] = Array.isArray(caseOpts) ? caseOpts : [];
+  const CN: Record<string, string> = caseNames ?? {};
   const [mode, setMode] = useState<"manual" | "route">("manual");
   const [fromPc, setFromPc] = useState("");
   const [toPc, setToPc] = useState("");
@@ -3080,8 +3103,8 @@ function MileageTab({ act, entries, files, drivers }: { act: Act; entries: Any[]
           if (!useMiles || !(useMiles > 0)) { toast.error(mode === "route" ? "Work out the miles first." : "How many miles was the journey?"); return; }
           setBusy(true);
           const finalDesc = mode === "route" ? `${calc.from} to ${calc.to}${roundTrip ? " · return" : ""}${desc.trim() ? ` · ${desc.trim()}` : ""}` : desc.trim();
-          const r = await act({ type: "mileageAdd", driver, date, description: finalDesc, miles: useMiles }, "Journey logged");
-          if (r) { setDesc(""); setMiles(""); setCalc(null); setRoundTrip(false); }
+          const r = await act({ type: "mileageAdd", driver, date, description: finalDesc, miles: useMiles, caseId: caseId || undefined }, "Journey logged");
+          if (r) { setDesc(""); setMiles(""); setCalc(null); setRoundTrip(false); setCaseId(""); }
           setBusy(false);
         }}>
           <div className="sm:col-span-3">
@@ -3103,6 +3126,15 @@ function MileageTab({ act, entries, files, drivers }: { act: Act; entries: Any[]
             <Label className="text-xs font-medium">Date</Label>
             <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="mt-1.5 h-9 text-sm" />
           </div>
+          {CO.length > 0 && (
+            <div className="sm:col-span-4">
+              <Label className="text-xs font-medium">Case (optional)</Label>
+              <select value={caseId} onChange={(e) => setCaseId(e.target.value)} className="mt-1.5 h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm">
+                <option value="">No case</option>
+                {CO.map((c: Any) => <option key={c.id} value={c.id}>{c.title}</option>)}
+              </select>
+            </div>
+          )}
           {mode === "manual" ? (
             <>
               <div className="sm:col-span-2">
@@ -3162,9 +3194,13 @@ function MileageTab({ act, entries, files, drivers }: { act: Act; entries: Any[]
                 <span className={`flex-none rounded-full px-2.5 py-1 text-[11px] font-semibold ${e.driver === "Kieron" ? "bg-[#e7eaee] text-[#1f2630]" : "bg-[rgba(245,154,43,.14)] text-[#a35803]"}`}>{e.driver}</span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{e.description || "Journey"}</p>
-                  <p className="text-[11px] text-[#9aa0a6]">{fmtDate(e.date || e.at)}</p>
+                  <p className="flex flex-wrap items-center gap-2 text-[11px] text-[#9aa0a6]">
+                    <span>{fmtDate(e.date || e.at)}</span>
+                    {e.caseId ? <span className="rounded-full bg-[rgba(13,28,52,.07)] px-2 py-0.5 font-semibold text-[#0d1c34]">{CN[String(e.caseId)] ?? "Case"}</span> : null}
+                  </p>
                 </div>
                 <span className="flex-none text-sm font-semibold">{e.miles} <span className="text-[11px] font-medium text-[#5e5e5e]">mi</span></span>
+                <IconBtn label="Edit entry" onClick={() => { setEdit(e); setEdDate(String(e.date ?? (e.at ? String(e.at).slice(0, 10) : ""))); setEdMiles(String(e.miles ?? "")); setEdDesc(String(e.description ?? "")); setEdCase(String(e.caseId ?? "")); }}><Pencil className="h-3.5 w-3.5" /></IconBtn>
                 <IconBtn label="Delete entry" danger={confirmDel === e.id} onClick={() => {
                   if (confirmDel === e.id) { act({ type: "mileageDelete", id: e.id }, "Entry deleted"); setConfirmDel(null); }
                   else { setConfirmDel(e.id); setTimeout(() => setConfirmDel((k) => (k === e.id ? null : k)), 2600); }
@@ -3174,6 +3210,30 @@ function MileageTab({ act, entries, files, drivers }: { act: Act; entries: Any[]
           </ul>
         </div>
       )}
+      <Dialog open={!!edit} onOpenChange={(o: boolean) => { if (!o) setEdit(null); }}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader><DialogTitle>Edit journey</DialogTitle></DialogHeader>
+          <div className="mt-4 space-y-3">
+            <div className="space-y-1.5"><Label>Date</Label><Input type="date" value={edDate} onChange={(e) => setEdDate(e.target.value)} /></div>
+            <div className="space-y-1.5"><Label>Miles</Label><Input type="number" min="0.1" step="0.1" value={edMiles} onChange={(e) => setEdMiles(e.target.value)} /></div>
+            <div className="space-y-1.5"><Label>Journey</Label><Input value={edDesc} onChange={(e) => setEdDesc(e.target.value)} /></div>
+            {CO.length > 0 && (
+              <div className="space-y-1.5"><Label>Case</Label>
+                <select value={edCase} onChange={(e) => setEdCase(e.target.value)} className="h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm">
+                  <option value="">No case</option>
+                  {CO.map((c: Any) => <option key={c.id} value={c.id}>{c.title}</option>)}
+                </select>
+              </div>
+            )}
+          </div>
+          <Button type="button" className="pm-btn mt-5 w-full" onClick={async () => {
+            const mi = Math.round(Number(edMiles) * 10) / 10;
+            if (!mi || mi <= 0) { toast.error("Enter the miles for that journey."); return; }
+            const r = await act({ type: "mileageUpdate", id: edit.id, date: edDate, description: edDesc.trim(), miles: mi, caseId: edCase || "" }, "Journey updated");
+            if (r) setEdit(null);
+          }}>Save journey</Button>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -3568,6 +3628,34 @@ function TimeTab({ entries, running, unbilledMins, rate, viewer, act, cards, inv
   const unbilled = doneAll.filter((e: Any) => !e.billed);
   const myUnbilledMins = unbilled.reduce((s: number, e: Any) => s + Number(e.minutes), 0);
   const jermRunning = isJerm ? ((running && String(running.created_by ?? "") === "Jermaine") ? running : null) : running;
+  const prefsC = ((client as Any)?.portal_prefs ?? {}) as Any;
+  const jermRate = Number(prefsC.jerm_rate ?? 0);
+  const jermCases = jermCaseOpts(prefsC);
+  const caseNamesAll: Record<string, string> = caseNameMap(prefsC);
+  const timeCaseMap: Record<string, string> = (prefsC.time_cases && typeof prefsC.time_cases === "object") ? prefsC.time_cases : {};
+  const rateForEntry = (e: Any) => {
+    if (isJerm) return jermRate;
+    const periods: Any[] = Array.isArray(prefsC.rate_periods) ? prefsC.rate_periods : [];
+    const day = String(e.started_at ?? e.created_at).slice(0, 10);
+    let r = 17;
+    for (const p of periods) { const from = String(p?.from ?? ""); if (from && from <= day) r = Number(p.rate) || r; }
+    return r;
+  };
+  const amountFor = (e: Any) => (Number(e.minutes) / 60) * rateForEntry(e);
+  const unbilledTotal = unbilled.reduce((s: number, e: Any) => s + amountFor(e), 0);
+  const rateLabel = () => {
+    if (isJerm) return jermRate > 0 ? <span>£{jermRate} per hour</span> : <span>Hourly rate not set yet · Natalie will add it</span>;
+    const rates = [...new Set(unbilled.map((e: Any) => rateForEntry(e)))].sort((a: number, b: number) => a - b);
+    if (rates.length === 1) return <span>£{rates[0]} per hour</span>;
+    return <span>{rates.map((r: number, i: number) => (i ? " · " : "") + `£${r}/hr`).join("")} (mixed rates)</span>;
+  };
+  const jermMiles: Any[] = isJerm ? ((Array.isArray(prefsC.mileage) ? prefsC.mileage : []).filter((m: Any) => String(m?.driver ?? "") === "Jermaine")) : [];
+  const byCaseRows = (() => {
+    const map = new Map<string, { mins: number; miles: number }>();
+    for (const e of doneAll) { const id = timeCaseMap[String(e.id)]; if (!id) continue; const g = map.get(id) ?? { mins: 0, miles: 0 }; g.mins += Number(e.minutes); map.set(id, g); }
+    for (const x of jermMiles) { const id = String(x?.caseId ?? ""); if (!id) continue; const g = map.get(id) ?? { mins: 0, miles: 0 }; g.miles += Number(x.miles || 0); map.set(id, g); }
+    return [...map.entries()].map(([id, v]) => ({ id, title: caseNamesAll[id] ?? "Case", mins: v.mins, miles: v.miles })).sort((a, b) => (b.mins + b.miles) - (a.mins + a.miles));
+  })();
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [, setTick] = useState(0);
@@ -3629,10 +3717,10 @@ function TimeTab({ entries, running, unbilledMins, rate, viewer, act, cards, inv
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold">Unbilled work</h2>
-            <p className="mt-0.5 text-xs text-[#5e5e5e]">{(() => { const periods: Any[] = Array.isArray((client as Any)?.portal_prefs?.rate_periods) ? (client as Any).portal_prefs.rate_periods : []; const rateForDay = (day: string) => { let r = 17; for (const p of periods) { const from = String(p?.from ?? ""); if (from && from <= day) r = Number(p.rate) || r; } return r; }; const rates = [...new Set(unbilled.map((e: Any) => rateForDay(String(e.started_at ?? e.created_at).slice(0, 10))))].sort((a: number, b: number) => a - b); if (rates.length === 1) return <span>£{rates[0]} per hour</span>; return <span>{rates.map((r: number, i: number) => (i ? " · " : "") + `£${r}/hr`).join(" · ")} (mixed rates)</span>; })()}</p>
+            <p className="mt-0.5 text-xs text-[#5e5e5e]">{rateLabel()}</p>
           </div>
           <div className="text-right">
-            <p className="text-2xl font-semibold tracking-tight">{money(unbilled.reduce((sum: number, e: Any) => { const day = String(e.started_at ?? e.created_at).slice(0, 10); const periods: Any[] = Array.isArray((client as Any)?.portal_prefs?.rate_periods) ? (client as Any).portal_prefs.rate_periods : []; let r = 17; for (const p of periods) { const from = String(p?.from ?? ""); if (from && from <= day) r = Number(p.rate) || r; } return sum + (Number(e.minutes) / 60) * r; }, 0))}</p>
+            <p className="text-2xl font-semibold tracking-tight">{money(unbilledTotal)}</p>
             <p className="text-xs text-[#5e5e5e]">{fmtMins(myUnbilledMins)}</p>
           </div>
         </div>
@@ -3643,18 +3731,44 @@ function TimeTab({ entries, running, unbilledMins, rate, viewer, act, cards, inv
               const r = await act({ type: "timeInvoice", actor: viewer, dueDays: isJerm ? 28 : undefined });
               setBusy(false);
               if (r?.number) toast.success(`Invoice ${r.number} created as a draft · review & send it in your studio`);
-            }}><FileText className="h-4 w-4" /> Create invoice · {fmtMins(myUnbilledMins)} · {money(unbilled.reduce((sum: number, e: Any) => { const day = String(e.started_at ?? e.created_at).slice(0, 10); const periods: Any[] = Array.isArray((client as Any)?.portal_prefs?.rate_periods) ? (client as Any).portal_prefs.rate_periods : []; let r = 17; for (const p of periods) { const from = String(p?.from ?? ""); if (from && from <= day) r = Number(p.rate) || r; } return sum + (Number(e.minutes) / 60) * r; }, 0))}</Button>
+            }}><FileText className="h-4 w-4" /> Create invoice · {fmtMins(myUnbilledMins)} · {money(unbilledTotal)}</Button>
             <p className="mt-2 text-xs text-[#5e5e5e]">Creates a draft invoice (one line per day) in your studio · nothing is sent to Sara until you mark it sent.</p>
           </div>
         )}
         {(isNat || isJerm) && myUnbilledMins === 0 && <p className="mt-3 text-sm text-[#5e5e5e]">All logged hours have been invoiced.</p>}
       </div>}
 
-      {(isNat || isJerm) && <ManualLog act={act} cards={isJerm ? cards.filter((c: Any) => splitAssign(c.notes).who === "Jermaine") : cards} todayKey={todayKey} actor={viewer} />}
+      {(isNat || isJerm) && <ManualLog act={act} cards={isJerm ? cards.filter((c: Any) => splitAssign(c.notes).who === "Jermaine") : cards} todayKey={todayKey} actor={viewer} jerm={isJerm} cases={jermCases} rate={jermRate} />}
 
       {(isNat || isJerm) && <div className="pm-card p-5">
         <h2 className="text-lg font-semibold">Work log</h2>
-        {groups.length === 0 ? <p className="mt-3 text-sm text-[#5e5e5e]">No hours logged yet.</p> : (
+        {groups.length === 0 ? <p className="mt-3 text-sm text-[#5e5e5e]">No hours logged yet.</p> : isJerm ? (
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-left text-xs uppercase tracking-wider text-[#5e5e5e]">
+                <tr>
+                  <th className="pb-2 pr-3">Case</th>
+                  <th className="pb-2 pr-3">Time spent</th>
+                  <th className="pb-2 pr-3 text-right">£ amount</th>
+                  <th className="pb-2 pl-3">Note</th>
+                  <th className="pb-2" />
+                </tr>
+              </thead>
+              <tbody>
+                {groups.map(([day, list]) => (
+                  <Fragment key={day}>
+                    <tr className="border-t border-[#f0f1f3]">
+                      <td colSpan={5} className="pb-1 pt-3 text-xs font-semibold text-[#5e5e5e]">{day === todayKey ? "Today" : dayLabel(day)} · {fmtMins(list.reduce((s: number, e: Any) => s + Number(e.minutes), 0))}</td>
+                    </tr>
+                    {list.sort((a: Any, b: Any) => String(b.started_at ?? b.created_at).localeCompare(String(a.started_at ?? a.created_at))).map((e: Any) => (
+                      <JermEntryRow key={e.id} e={e} cases={jermCases} caseId={timeCaseMap[String(e.id)] ?? ""} caseTitle={caseNamesAll[timeCaseMap[String(e.id)] ?? ""] ?? ""} rate={jermRate} act={act} />
+                    ))}
+                  </Fragment>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
           <div className="mt-4 space-y-5">
             {groups.map(([day, list]) => (
               <div key={day}>
@@ -3672,6 +3786,35 @@ function TimeTab({ entries, running, unbilledMins, rate, viewer, act, cards, inv
           </div>
         )}
       </div>}
+
+      {isJerm && byCaseRows.length > 0 && (
+        <div className="pm-card p-5">
+          <h2 className="text-lg font-semibold">By case</h2>
+          <p className="mt-0.5 text-xs text-[#5e5e5e]">Your time and mileage from the mileage page, grouped by case</p>
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-left text-xs uppercase tracking-wider text-[#5e5e5e]">
+                <tr>
+                  <th className="pb-2 pr-3">Case</th>
+                  <th className="pb-2 pr-3">Time spent</th>
+                  <th className="pb-2 pr-3 text-right">£ amount</th>
+                  <th className="pb-2 pl-3 text-right">Mileage</th>
+                </tr>
+              </thead>
+              <tbody>
+                {byCaseRows.map((r) => (
+                  <tr key={r.id} className="border-t border-[#f0f1f3]">
+                    <td className="py-2.5 pr-3 font-medium">{r.title}</td>
+                    <td className="whitespace-nowrap py-2.5 pr-3">{fmtMins(r.mins)}</td>
+                    <td className="whitespace-nowrap py-2.5 pr-3 text-right font-medium">{jermRate > 0 ? money(jermAmount(r.mins, jermRate)) : "—"}</td>
+                    <td className="whitespace-nowrap py-2.5 pl-3 text-right">{r.miles ? `${r.miles} mi · ${money(Math.min(r.miles, MILEAGE_CAP) * MILEAGE_RATE)}` : "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {isJerm && !((client as Any)?.portal_prefs?.jerm_bank?.account_number) && (
         <div className="pm-card p-5" style={{ borderLeft: "4px solid #e8a13a" }}>
@@ -3797,21 +3940,78 @@ function EntryRow({ e, cardTitle, isNat, act }: Any) {
   );
 }
 
-function ManualLog({ act, cards, todayKey, actor }: Any) {
+function JermEntryRow({ e, cases, caseId, caseTitle, rate, act }: Any) {
+  const [open, setOpen] = useState(false);
+  const [eh, setEh] = useState(String(Math.floor(Number(e.minutes) / 60)));
+  const [em, setEm] = useState(String(Number(e.minutes) % 60));
+  const [note, setNote] = useState(e.note ?? "");
+  const [cid, setCid] = useState(caseId ?? "");
+  const [confirm, setConfirm] = useState(false);
+  const opts: Any[] = Array.isArray(cases) ? cases : [];
+  const amount = rate > 0 ? (Number(e.minutes) / 60) * Number(rate) : 0;
+  const liveMins = (Number(eh) || 0) * 60 + (Number(em) || 0);
+  return (
+    <tr className="border-t border-[#f0f1f3] align-top">
+      <td className="py-2.5 pr-3 font-medium">{caseTitle || <span className="text-[#9aa0a6]">General</span>}</td>
+      <td className="whitespace-nowrap py-2.5 pr-3">{fmtMins(e.minutes)}</td>
+      <td className="whitespace-nowrap py-2.5 pr-3 text-right font-medium">{rate > 0 ? money(amount) : "—"}</td>
+      <td className="py-2.5 pl-3 text-[#5e5e5e]">{e.note || "—"}</td>
+      <td className="whitespace-nowrap py-2.5 pl-2 text-right">
+        <span className="inline-flex items-center gap-1">
+          {e.billed ? <span className="pm-chip line">Invoiced</span> : null}
+          <IconBtn label="Edit entry" onClick={() => { setEh(String(Math.floor(Number(e.minutes) / 60))); setEm(String(Number(e.minutes) % 60)); setNote(e.note ?? ""); setCid(caseId ?? ""); setOpen(true); }}><Pencil className="h-3.5 w-3.5" /></IconBtn>
+          <IconBtn label="Delete entry" danger={confirm} onClick={() => {
+            if (confirm) { act({ type: "timeDelete", id: e.id }, "Entry removed"); setConfirm(false); }
+            else { setConfirm(true); setTimeout(() => setConfirm(false), 2600); }
+          }}><Trash2 className="h-3.5 w-3.5" /></IconBtn>
+        </span>
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogContent className="max-w-sm">
+            <DialogHeader><DialogTitle>Edit time entry</DialogTitle></DialogHeader>
+            <div className="mt-4 space-y-3">
+              <div className="space-y-1.5"><Label>Case</Label>
+                <select value={cid} onChange={(ev) => setCid(ev.target.value)} className="h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm">
+                  <option value="">No case</option>
+                  {opts.map((c: Any) => <option key={c.id} value={c.id}>{c.title}</option>)}
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5"><Label>Hours</Label><Input type="number" min="0" max="23" value={eh} onChange={(ev) => setEh(ev.target.value)} /></div>
+                <div className="space-y-1.5"><Label>Minutes</Label><Input type="number" min="0" max="59" value={em} onChange={(ev) => setEm(ev.target.value)} /></div>
+              </div>
+              <div className="space-y-1.5"><Label>Note</Label><Input value={note} onChange={(ev) => setNote(ev.target.value)} /></div>
+              <p className="text-xs text-[#5e5e5e]">£ amount · {rate > 0 ? money((liveMins / 60) * Number(rate)) : "hourly rate not set yet"}</p>
+            </div>
+            <Button type="button" className="pm-btn mt-5 w-full" onClick={async () => {
+              if (!liveMins || liveMins <= 0) { toast.error("Enter how long you worked."); return; }
+              const r = await act({ type: "timeUpdate", id: e.id, minutes: liveMins, note: note.trim(), caseId: cid || "" }, "Entry updated");
+              if (r) setOpen(false);
+            }}>Save entry</Button>
+          </DialogContent>
+        </Dialog>
+      </td>
+    </tr>
+  );
+}
+
+function ManualLog({ act, cards, todayKey, actor, jerm, cases, rate }: Any) {
   const [date, setDate] = useState(todayKey);
   const [h, setH] = useState("");
   const [m, setM] = useState("");
   const [note, setNote] = useState("");
   const [cardId, setCardId] = useState("");
+  const [caseId, setCaseId] = useState("");
   const [busy, setBusy] = useState(false);
   const total = (Number(h) || 0) * 60 + (Number(m) || 0);
   const open = cards.filter((c: Any) => c.status !== "done").slice(0, 50);
+  const opts: Any[] = Array.isArray(cases) ? cases : [];
+  const amount = rate > 0 ? (total / 60) * Number(rate) : 0;
   return (
     <form className="pm-card p-5" onSubmit={async (e) => {
       e.preventDefault();
       if (!total) { toast.error("Enter how long you worked."); return; }
       setBusy(true);
-      const r = await act({ type: "timeAdd", date, minutes: total, note: note.trim(), cardId: cardId || undefined, actor }, "Time logged");
+      const r = await act({ type: "timeAdd", date, minutes: total, note: note.trim(), cardId: jerm ? undefined : (cardId || undefined), caseId: jerm ? (caseId || undefined) : undefined, actor }, "Time logged");
       setBusy(false);
       if (r) { setH(""); setM(""); setNote(""); setCardId(""); }
     }}>
@@ -3820,15 +4020,32 @@ function ManualLog({ act, cards, todayKey, actor }: Any) {
         <div className="space-y-1.5"><Label>Date</Label><Input type="date" value={date} max={todayKey} onChange={(e) => setDate(e.target.value)} /></div>
         <div className="space-y-1.5"><Label>Hours</Label><Input type="number" min="0" max="23" placeholder="0" value={h} onChange={(e) => setH(e.target.value)} /></div>
         <div className="space-y-1.5"><Label>Minutes</Label><Input type="number" min="0" max="59" placeholder="0" value={m} onChange={(e) => setM(e.target.value)} /></div>
-        <div className="col-span-2 space-y-1.5"><Label>What was it for? (optional)</Label><Input placeholder="e.g. Blog graphics, inbox tidy-up" value={note} onChange={(e) => setNote(e.target.value)} /></div>
+        <div className="col-span-2 space-y-1.5">
+          <Label>{jerm ? "Note (optional)" : "What was it for? (optional)"}</Label>
+          <Input placeholder={jerm ? "e.g. Home visit and write-up" : "e.g. Blog graphics, inbox tidy-up"} value={note} onChange={(e) => setNote(e.target.value)} />
+        </div>
       </div>
       <div className="mt-3 flex flex-wrap items-end gap-3">
-        <div className="min-w-52 flex-1 space-y-1.5"><Label>Link to a board task (optional)</Label>
-          <select value={cardId} onChange={(e) => setCardId(e.target.value)} className="h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm">
-            <option value="">No linked task</option>
-            {open.map((c: Any) => <option key={c.id} value={c.id}>{c.title}</option>)}
-          </select>
-        </div>
+        {jerm ? (
+          <div className="min-w-52 flex-1 space-y-1.5"><Label>Case</Label>
+            <select value={caseId} onChange={(e) => setCaseId(e.target.value)} className="h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm">
+              <option value="">{opts.length ? "No case" : "No cases assigned yet"}</option>
+              {opts.map((c: Any) => <option key={c.id} value={c.id}>{c.title}</option>)}
+            </select>
+          </div>
+        ) : (
+          <div className="min-w-52 flex-1 space-y-1.5"><Label>Link to a board task (optional)</Label>
+            <select value={cardId} onChange={(e) => setCardId(e.target.value)} className="h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm">
+              <option value="">No linked task</option>
+              {open.map((c: Any) => <option key={c.id} value={c.id}>{c.title}</option>)}
+            </select>
+          </div>
+        )}
+        {jerm && (
+          <div className="space-y-1.5"><Label>£ amount</Label>
+            <div className="flex h-9 min-w-24 items-center justify-center rounded-md border border-input px-3 text-sm font-semibold">{amount > 0 ? money(amount) : (total ? "—" : "£0.00")}</div>
+          </div>
+        )}
         <Button type="submit" className="pm-btn-orange h-9" disabled={busy}>Add entry</Button>
       </div>
     </form>

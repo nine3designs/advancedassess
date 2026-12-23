@@ -147,11 +147,12 @@ type Action =
   | { type: "noteDelete"; id: string; store?: "jerm" }
   | { type: "mileageAdd"; driver: string; date: string; description: string; miles: number }
   | { type: "mileageDelete"; id: string }
+  | { type: "mileageUpdate"; id: string; date?: string; description?: string; miles?: number; caseId?: string }
   | { type: "mileageCalc"; from: string; to: string }
   | { type: "timeStart"; note?: string; cardId?: string }
   | { type: "timeStop"; id: string }
-  | { type: "timeAdd"; date: string; minutes: number; note?: string; cardId?: string; actor?: string }
-  | { type: "timeUpdate"; id: string; minutes: number; note?: string }
+  | { type: "timeAdd"; date: string; minutes: number; note?: string; cardId?: string; caseId?: string; actor?: string }
+  | { type: "timeUpdate"; id: string; minutes: number; note?: string; caseId?: string }
   | { type: "timeDelete"; id: string }
   | { type: "timeInvoice"; entryIds?: string[]; tasks?: { id: string; title: string; notes?: string | null; rate: number }[]; dueDays?: number; actor?: string }
   | { type: "uploadInvoice"; fileName: string; title?: string; dataUri: string }
@@ -470,8 +471,15 @@ export const portalAction = createServerFn({ method: "POST" })
       const mins = Math.round(Number(a.minutes));
       if (!mins || mins <= 0) throw new Error("Enter how long you worked.");
       if (!/^\d{4}-\d{2}-\d{2}$/.test(String(a.date))) throw new Error("Pick a date.");
-      const { error } = await admin.from("time_entries").insert({ client_id: cid, card_id: a.cardId || null, started_at: `${a.date}T09:00:00Z`, ended_at: `${a.date}T09:00:00Z`, minutes: mins, note: a.note ? String(a.note).slice(0, 300) : null, created_by: a.actor === "Natalie" ? "Natalie" : a.actor === "Jermaine" ? "Jermaine" : "Sara" });
-      if (error) throw new Error("Time tracking isn't ready yet · please check back soon.");
+      const { data: newRow, error } = await admin.from("time_entries").insert({ client_id: cid, card_id: a.cardId || null, started_at: `${a.date}T09:00:00Z`, ended_at: `${a.date}T09:00:00Z`, minutes: mins, note: a.note ? String(a.note).slice(0, 300) : null, created_by: a.actor === "Natalie" ? "Natalie" : a.actor === "Jermaine" ? "Jermaine" : "Sara" }).select("id").single();
+      if (error || !newRow) throw new Error("Time tracking isn't ready yet · please check back soon.");
+      if (a.caseId) {
+        const { data: curC } = await admin.from("clients").select("portal_prefs").eq("id", cid).maybeSingle();
+        const prefsC = (((curC as Any)?.portal_prefs ?? {}) as Any);
+        const map: Any = { ...((prefsC.time_cases && typeof prefsC.time_cases === "object") ? prefsC.time_cases : {}) };
+        map[String((newRow as Any).id)] = String(a.caseId).slice(0, 80);
+        await admin.from("clients").update({ portal_prefs: { ...prefsC, time_cases: map } }).eq("id", cid);
+      }
       await admin.from("activity_log").insert({ client_id: cid, actor: a.actor === "Natalie" ? "Natalie" : a.actor === "Jermaine" ? "Jermaine" : "client", message: `logged ${fmtMins(mins)} on ${a.date}` });
       return { ok: true };
     }
@@ -480,11 +488,25 @@ export const portalAction = createServerFn({ method: "POST" })
       if (!mins || mins <= 0) throw new Error("Enter the minutes worked.");
       const { error } = await admin.from("time_entries").update({ minutes: mins, note: a.note ? String(a.note).slice(0, 300) : null }).eq("id", a.id).eq("client_id", cid);
       if (error) throw new Error("Could not update the entry.");
+      if (a.caseId !== undefined) {
+        const { data: curC } = await admin.from("clients").select("portal_prefs").eq("id", cid).maybeSingle();
+        const prefsC = (((curC as Any)?.portal_prefs ?? {}) as Any);
+        const map: Any = { ...((prefsC.time_cases && typeof prefsC.time_cases === "object") ? prefsC.time_cases : {}) };
+        if (a.caseId) map[String(a.id)] = String(a.caseId).slice(0, 80); else delete map[String(a.id)];
+        await admin.from("clients").update({ portal_prefs: { ...prefsC, time_cases: map } }).eq("id", cid);
+      }
       return { ok: true };
     }
     if (a.type === "timeDelete") {
       const { error } = await admin.from("time_entries").delete().eq("id", a.id).eq("client_id", cid);
       if (error) throw new Error("Could not remove the entry.");
+      const { data: curC } = await admin.from("clients").select("portal_prefs").eq("id", cid).maybeSingle();
+      const prefsC = (((curC as Any)?.portal_prefs ?? {}) as Any);
+      if (prefsC.time_cases && typeof prefsC.time_cases === "object" && prefsC.time_cases[String(a.id)]) {
+        const map: Any = { ...prefsC.time_cases };
+        delete map[String(a.id)];
+        await admin.from("clients").update({ portal_prefs: { ...prefsC, time_cases: map } }).eq("id", cid);
+      }
       return { ok: true };
     }
     if (a.type === "timeInvoice") {
@@ -499,9 +521,13 @@ export const portalAction = createServerFn({ method: "POST" })
       })) : [];
       if (open.length === 0 && taskLines.length === 0) throw new Error("Nothing selected · tick at least one day or task.");
       const prefs = ((client as Any).portal_prefs ?? {}) as Any;
-      const rate = Number(prefs.rate ?? 17);
-      const periods: Any[] = (Array.isArray(prefs.rate_periods) ? prefs.rate_periods : []).slice(0, 50);
+      const isJermActor = a.actor === "Jermaine";
+      const jermRate = Number(prefs.jerm_rate ?? 0);
+      if (isJermActor && !(jermRate > 0)) throw new Error("Your hourly rate hasn't been set yet · ask Natalie to add it, then try again.");
+      const rate = isJermActor ? jermRate : Number(prefs.rate ?? 17);
+      const periods: Any[] = isJermActor ? [] : (Array.isArray(prefs.rate_periods) ? prefs.rate_periods : []).slice(0, 50);
       const rateFor = (e: Any) => {
+        if (isJermActor) return jermRate;
         const day = String(e?.started_at ?? e?.created_at ?? "").slice(0, 10);
         let r = 17;
         for (const p of periods) { const from = String(p?.from ?? ""); if (from && from <= day) r = Number(p.rate) || r; }
@@ -920,7 +946,8 @@ export const portalAction = createServerFn({ method: "POST" })
       const { data: cur } = await admin.from("clients").select("portal_prefs").eq("id", cid).maybeSingle();
       const prefs = (cur?.portal_prefs ?? {}) as Any;
       const list = Array.isArray(prefs.mileage) ? prefs.mileage : [];
-      const item = { id: crypto.randomUUID(), driver: a.driver === "Kieron" ? "Kieron" : "Sara", date: String(a.date ?? "").slice(0, 10), description: String(a.description ?? "").slice(0, 300), miles, at: now() };
+      const driver = a.driver === "Kieron" ? "Kieron" : a.driver === "Jermaine" ? "Jermaine" : "Sara";
+      const item = { id: crypto.randomUUID(), driver, date: String(a.date ?? "").slice(0, 10), description: String(a.description ?? "").slice(0, 300), miles, caseId: a.caseId ? String(a.caseId).slice(0, 80) : null, at: now() };
       const { error } = await admin.from("clients").update({ portal_prefs: { ...prefs, mileage: [item, ...list].slice(0, 500) } }).eq("id", cid);
       if (error) throw new Error("Mileage isn't ready yet · please check back soon.");
       log(`logged mileage · ${item.miles} miles (${item.driver})`);
@@ -932,6 +959,28 @@ export const portalAction = createServerFn({ method: "POST" })
       const list = (Array.isArray(prefs.mileage) ? prefs.mileage : []).filter((n: Any) => n?.id !== a.id);
       const { error } = await admin.from("clients").update({ portal_prefs: { ...prefs, mileage: list } }).eq("id", cid);
       if (error) throw new Error("Could not delete that entry · please try again.");
+      return { ok: true };
+    }
+    if (a.type === "mileageUpdate") {
+      const { data: cur } = await admin.from("clients").select("portal_prefs").eq("id", cid).maybeSingle();
+      const prefs = (cur?.portal_prefs ?? {}) as Any;
+      const source: Any[] = Array.isArray(prefs.mileage) ? prefs.mileage : [];
+      if (!source.some((n: Any) => n?.id === a.id)) throw new Error("That journey could not be found.");
+      const list = source.map((n: Any) => {
+        if (n?.id !== a.id) return n;
+        const miles = a.miles !== undefined ? Math.round(Number(a.miles) * 10) / 10 : Number(n.miles);
+        if (!miles || miles <= 0) throw new Error("Enter the miles for that journey.");
+        return {
+          ...n,
+          ...(a.date && /^\d{4}-\d{2}-\d{2}$/.test(String(a.date)) ? { date: String(a.date).slice(0, 10) } : {}),
+          ...(a.description !== undefined ? { description: String(a.description ?? "").slice(0, 300) } : {}),
+          miles,
+          caseId: a.caseId === undefined ? (n.caseId ?? null) : (a.caseId ? String(a.caseId).slice(0, 80) : null),
+        };
+      });
+      const { error } = await admin.from("clients").update({ portal_prefs: { ...prefs, mileage: list } }).eq("id", cid);
+      if (error) throw new Error("Could not save that journey · please try again.");
+      log(`updated a mileage entry`);
       return { ok: true };
     }
     if (a.type === "mileageCalc") {
