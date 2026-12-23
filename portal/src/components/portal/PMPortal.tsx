@@ -2097,26 +2097,39 @@ function NotesSheet({ c }: Any) {
 
 const DEFAULT_PEOPLE = [{ role: "child" }, { role: "child" }, { role: "adult" }, { role: "adult" }];
 
-function PeopleEditor({ c, act }: Any) {
+function PeopleEditor({ c, act, onLive }: Any) {
   const people: Any[] = Array.isArray(c.people) ? c.people : [];
+  const namesOk = (list: Any[]) => ({
+    adult: list.some((p: Any) => p?.role !== "child" && String(p?.name ?? "").trim().length > 0),
+    child: list.some((p: Any) => p?.role === "child" && String(p?.name ?? "").trim().length > 0),
+  });
+  const [liveOk, setLiveOk] = useState(() => namesOk(people));
+  const bump = (list: Any[]) => { const v = namesOk(list); setLiveOk(v); if (onLive) onLive(v); };
   const [busy, setBusy] = useState(false);
   const [noteText, setNoteText] = useState(String(c?.sections?.details ?? ""));
   const [noteBusy, setNoteBusy] = useState(false);
   const dirtyNote = noteText !== String(c?.sections?.details ?? "");
   const savePeople = async (list: Any[]) => { setBusy(true); await act({ type: "caseSave", id: c.id, key: "people", content: JSON.stringify(list) }, "Details saved"); setBusy(false); };
   const base = () => (people.length ? [...people] : DEFAULT_PEOPLE.map((x: Any) => ({ ...x, name: "", dob: "", address: "" })));
-  const setP = (i: number, patch: Any) => { const list = base(); list[i] = { ...list[i], ...patch }; savePeople(list); };
-  const addP = (role: string) => savePeople([...base(), { role, name: "", dob: "", address: "" }]);
-  const delP = (i: number) => savePeople(base().filter((_x: Any, k: number) => k !== i));
+  const setP = (i: number, patch: Any) => { const list = base(); list[i] = { ...list[i], ...patch }; if (patch.name !== undefined) bump(list); savePeople(list); };
+  const addP = (role: string) => { const list = [...base(), { role, name: "", dob: "", address: "" }]; bump(list); savePeople(list); };
+  const delP = (i: number) => { const list = base().filter((_x: Any, k: number) => k !== i); bump(list); savePeople(list); };
   const shown: Any[] = people.length ? people : DEFAULT_PEOPLE;
   let cn = 0, an = 0;
   return (
     <div className="pm-card p-5">
       <h3 className="text-lg font-semibold">Basic Details &amp; Contact Info</h3>
       <p className="mt-1 text-xs text-[#5e5e5e]">Names, ages, addresses, contact details · who's who in the family</p>
+      {!(liveOk.adult && liveOk.child) && (
+        <div className="mt-3 rounded-xl border border-[#f2c9a0] bg-[#fff7ec] px-4 py-3 text-xs text-[#8a4b06]">
+          <p className="font-semibold">Required to move on</p>
+          <p className="mt-1">Add {!liveOk.adult && !liveOk.child ? "a parent/carer name and a child's name" : !liveOk.adult ? "a parent/carer name" : "a child's name"} below — you can&apos;t go to the next section until both are filled in.</p>
+        </div>
+      )}
       <div className="mt-4 space-y-3">
         {shown.map((pp: Any, i: number) => {
           const label = pp.role === "adult" ? `Parent/Carer ${++an}` : `Child ${++cn}`;
+          const reqName = pp.role === "adult" ? an === 1 : cn === 1;
           return (
             <div key={i} className="rounded-2xl border border-[#e6e8ea] bg-[#fafbfc] p-4">
               <div className="flex items-center justify-between">
@@ -2124,7 +2137,7 @@ function PeopleEditor({ c, act }: Any) {
                 {people.length > 0 ? <IconBtn label="Remove this person" danger onClick={() => delP(i)}><Trash2 className="h-3.5 w-3.5" /></IconBtn> : null}
               </div>
               <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                <div className="space-y-1"><Label>Name</Label><Input defaultValue={pp.name ?? ""} onBlur={(e: Any) => setP(i, { name: e.target.value })} placeholder={pp.role === "adult" ? "Parent/carer name" : "Child's name"} /></div>
+                <div className="space-y-1"><Label>Name{reqName ? <span className="text-destructive"> *</span> : null}</Label><Input defaultValue={pp.name ?? ""} onBlur={(e: Any) => setP(i, { name: e.target.value })} placeholder={pp.role === "adult" ? "Parent/carer name" : "Child's name"} /></div>
                 <div className="space-y-1"><Label>Date of birth</Label><Input type="date" defaultValue={pp.dob ?? ""} onChange={(e: Any) => setP(i, { dob: e.target.value })} /><p className="text-[11px] font-semibold text-[#a35803]">{ageFromDob(pp.dob ?? "")}</p></div>
               </div>
               <div className="mt-2 space-y-1"><Label>Address</Label><Input defaultValue={pp.address ?? ""} onBlur={(e: Any) => setP(i, { address: e.target.value })} placeholder="Address" /></div>
@@ -2498,6 +2511,8 @@ function SectionEditor({ c, act, skey, label, hint, rows }: Any) {
 
 function CaseDetail({ c, act, viewer, onBack }: Any) {
   const [sel, setSel] = useState("home");
+  const [liveNames, setLiveNames] = useState<{ adult: boolean; child: boolean } | null>(null);
+  useEffect(() => { setLiveNames(null); }, [c.id]);
   const [maldOpen, setMaldOpen] = useState(true);
   const [noteText, setNoteText] = useState("");
   const [noteBusy, setNoteBusy] = useState(false);
@@ -2509,8 +2524,20 @@ function CaseDetail({ c, act, viewer, onBack }: Any) {
   const prog = caseProgress(c);
   const notes: Any[] = Array.isArray(c.notes) ? c.notes : [];
   const log: Any[] = Array.isArray(c.log) ? c.log : [];
+  const serverNamesOk = (() => {
+    const ppl: Any[] = Array.isArray(c.people) ? c.people : [];
+    return ppl.some((p: Any) => p?.role !== "child" && String(p?.name ?? "").trim().length > 0) && ppl.some((p: Any) => p?.role === "child" && String(p?.name ?? "").trim().length > 0);
+  })();
+  const namesOkNow = liveNames ? (liveNames.adult && liveNames.child) : serverNamesOk;
+  const go = (key: string) => {
+    if (sel === "details" && key !== "details" && viewer === "Sara" && !namesOkNow) {
+      toast.error("Add a parent/carer name and a child's name before moving on.");
+      return;
+    }
+    setSel(key);
+  };
   const navBtn = (key: string, label: string, sub = false, dotColor = "") => (
-    <button key={key} type="button" onClick={() => setSel(key)} className={`${sub ? "sub " : ""}${sel === key ? "active" : ""}`}>
+    <button key={key} type="button" onClick={() => go(key)} className={`${sub ? "sub " : ""}${sel === key ? "active" : ""}`}>
       {dotColor ? <span className="pm-dot" style={{ background: dotColor }} /> : null}
       {label}
       {key === "checklists" ? <span className="pm-chip ml-auto">{prog.done}/{prog.total}</span> : null}
@@ -2555,14 +2582,14 @@ function CaseDetail({ c, act, viewer, onBack }: Any) {
               <FilingDateCard c={c} act={act} />
               <FormKCard c={c} act={act} />
               <div className="grid gap-3 sm:grid-cols-3">
-                <button type="button" onClick={() => setSel("details")} className="pm-card p-4 text-left"><p className="text-sm font-semibold">Basic details</p><p className="mt-0.5 text-[11px] text-[#5e5e5e]">Names &amp; contact info</p></button>
+                <button type="button" onClick={() => go("details")} className="pm-card p-4 text-left"><p className="text-sm font-semibold">Basic details</p><p className="mt-0.5 text-[11px] text-[#5e5e5e]">Names &amp; contact info</p></button>
                 <button type="button" onClick={() => setSel("checklists")} className="pm-card p-4 text-left"><p className="text-sm font-semibold">Checklists</p><p className="mt-0.5 text-[11px] text-[#5e5e5e]">{prog.done}/{prog.total} sections done</p></button>
                 <button type="button" onClick={() => setSel("log")} className="pm-card p-4 text-left"><p className="text-sm font-semibold">Time log</p><p className="mt-0.5 text-[11px] text-[#5e5e5e]">{log.length} entr{log.length === 1 ? "y" : "ies"}</p></button>
               </div>
             </>
           )}
 
-          {sel === "details" && <PeopleEditor c={c} act={act} />}
+          {sel === "details" && <PeopleEditor c={c} act={act} onLive={setLiveNames} />}
           {sel === "dates" && <DateBoxes c={c} act={act} />}
 
           {sel === "checklists" && c.form_k && (
