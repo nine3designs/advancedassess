@@ -9,6 +9,15 @@ const PAPER = "#DCDFDA";
 const INK = "#131717";
 const SIGNATURE_URL = "/branding/nine3-signature.png";
 
+/* Advanced Assessment & Solutions palette — taken from Nat's Word templates (invoice + timesheet) */
+const AAS_NAVY = "#162D47";
+const AAS_SOFT = "#F2F5F8";
+const AAS_SLATE = "#4B5E71";
+const AAS_GOLD = "#FFC260";
+const AAS_LINE = "#D9E0E7";
+const AAS_EMAIL = "jermaine@advancedassessmentandsolutions.co.uk";
+const AAS_WEB = "advancedassessmentandsolutions.co.uk";
+
 function dmy(d?: string | null) {
   if (!d) return "";
   const x = new Date(d.length === 10 ? d + "T00:00:00" : d);
@@ -20,8 +29,9 @@ function lineDesc(s?: string | null) {
   return (s || "·").replace(/^Design & admin support\s*·\s*/i, "");
 }
 
-export function InvoiceDocument({ inv, jermBank }: { inv: Any; jermBank?: Any }) {
+export function InvoiceDocument({ inv, jermBank, extra }: { inv: Any; jermBank?: Any; extra?: Any }) {
   const isJermInv = String(inv?.number ?? "").startsWith("JS-");
+  if (isJermInv) return <AasInvoice inv={inv} extra={extra} />;
   const t = invoiceTotals((inv.items ?? []) as LineItem[], inv.tax_rate);
   return (
     <div
@@ -131,6 +141,215 @@ export function InvoiceDocument({ inv, jermBank }: { inv: Any; jermBank?: Any })
       {/* footer on mist */}
       <div className="relative z-10 py-6 text-center text-[14px]" style={{ color: PETROL }}>
         e: hello@nine3designs.co.uk
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Advanced Assessment & Solutions invoice (Jermaine's invoices — mirrors the Word template) ---------- */
+export function AasInvoice({ inv, extra }: { inv: Any; extra?: Any }) {
+  const items = (inv.items ?? []) as LineItem[];
+  const t = invoiceTotals(items, inv.tax_rate);
+  const family = String(extra?.family ?? "").trim();
+  const court = String(extra?.court ?? "").trim();
+  const issuedTo = String(inv.clientName || inv.clientCompany || "Advanced Assessment & Solutions");
+  const contact = inv.clientName && inv.clientCompany ? String(inv.clientCompany) : "";
+  const assessment = String(extra?.assessment ?? "").trim() || (family ? `Assessment and admin support · ${family}` : "Assessment and admin support");
+  const meta: [string, string][] = [
+    ["REFERENCE NO.", String(inv.number ?? "")],
+    ["INVOICE DATE", dmy(inv.issue_date)],
+    ["DUE DATE", dmy(inv.due_date)],
+  ];
+  if (family) meta.push(["FAMILY NAME", family]);
+  if (court) meta.push(["COURT REF.", court]);
+  return (
+    <div
+      className="invoice-doc relative mx-auto w-full max-w-[820px] overflow-hidden bg-white shadow-sm"
+      style={{ fontFamily: "Arial, Helvetica, sans-serif", color: AAS_NAVY, minHeight: 1120 }}
+    >
+      {/* navy header with wordmark */}
+      <div className="flex items-start justify-between px-10 py-8" style={{ background: AAS_NAVY }}>
+        <div>
+          <p className="text-[13px] font-bold leading-[1.5] tracking-[0.3em] text-white" style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}>ADVANCED ASSESSMENT</p>
+          <p className="text-[13px] font-bold leading-[1.5] tracking-[0.3em] text-white" style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}>
+            <span style={{ color: AAS_GOLD }}>&amp;</span> SOLUTIONS
+          </p>
+        </div>
+        <p className="text-[30px] font-bold leading-none text-white" style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}>INVOICE</p>
+      </div>
+
+      {/* issued to + reference block */}
+      <div className="grid grid-cols-2 gap-8 px-10 py-7" style={{ background: AAS_SOFT }}>
+        <div>
+          <p className="text-[10px] font-bold tracking-[0.22em]" style={{ color: AAS_SLATE }}>ISSUED TO</p>
+          <p className="mt-2 text-[16px] font-bold leading-snug">{issuedTo}</p>
+          {contact ? <p className="text-[14px]">{contact}</p> : null}
+          {inv.clientEmail ? <p className="text-[13px]" style={{ color: AAS_SLATE }}>{inv.clientEmail}</p> : null}
+        </div>
+        <div className="space-y-2">
+          {meta.map(([k, v]) => (
+            <div key={k} className="flex items-baseline gap-3 text-[13px]">
+              <span className="w-36 flex-none text-[10px] font-bold tracking-[0.18em]" style={{ color: AAS_SLATE }}>{k}</span>
+              <span className="font-semibold">{v}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* type of assessment */}
+      <div className="px-10 pt-8">
+        <h2 className="text-[12px] font-bold tracking-[0.16em]">TYPE OF ASSESSMENT AND OF WHOM</h2>
+        <p className="mt-1.5 text-[14px]" style={{ color: AAS_SLATE }}>{assessment}</p>
+      </div>
+
+      {/* description / amount table */}
+      <div className="px-10 pt-6">
+        <table className="w-full border-collapse text-[14px]">
+          <thead>
+            <tr style={{ background: AAS_NAVY, color: "#fff" }}>
+              <th className="px-4 py-3 text-left text-[10px] font-bold tracking-[0.2em]">DESCRIPTION</th>
+              <th className="w-32 px-4 py-3 text-right text-[10px] font-bold tracking-[0.2em]">AMOUNT</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((i, k) => (
+              <tr key={k} style={{ borderBottom: `1px solid ${AAS_LINE}` }}>
+                <td className="px-4 py-3 align-top">
+                  <p className="leading-snug">{lineDesc(i.description)}</p>
+                  <p className="mt-1 text-[12px]" style={{ color: AAS_SLATE }}>
+                    {Number(i.quantity || 0)} hrs × {money(Number(i.rate || 0))}
+                  </p>
+                </td>
+                <td className="px-4 py-3 text-right align-top font-semibold">{money(Number(i.quantity || 0) * Number(i.rate || 0))}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* subtotal / VAT / total due */}
+      <div className="flex justify-end px-10 pt-5">
+        <table className="w-[54%] text-[14px]">
+          <tbody>
+            <tr style={{ borderBottom: `1px solid ${AAS_LINE}` }}>
+              <td className="py-2" style={{ color: AAS_SLATE }}>Subtotal</td>
+              <td className="py-2 text-right font-semibold">{money(t.subtotal)}</td>
+            </tr>
+            <tr style={{ borderBottom: `1px solid ${AAS_LINE}` }}>
+              <td className="py-2" style={{ color: AAS_SLATE }}>VAT ({Number(inv.tax_rate || 0)}%)</td>
+              <td className="py-2 text-right font-semibold">{money(t.tax)}</td>
+            </tr>
+            <tr>
+              <td className="py-3 text-[15px] font-bold">Total Due</td>
+              <td className="py-3 text-right text-[16px] font-bold">{money(t.total)}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      {/* payment details */}
+      <div className="px-10 pt-8">
+        <h2 className="text-[12px] font-bold tracking-[0.16em]">PAYMENT DETAILS</h2>
+        <div className="mt-3 grid grid-cols-2 gap-8 text-[13px]" style={{ background: AAS_SOFT }}>
+          <div className="px-5 py-4">
+            <p className="font-bold">Starling Business</p>
+            <p className="mt-0.5">Advanced Assessment &amp; Solutions Limited</p>
+            <p className="mt-2">Sort code <span className="font-bold">60-83-71</span></p>
+            <p>Account number <span className="font-bold">25543935</span></p>
+          </div>
+          <div className="px-5 py-4" style={{ color: AAS_SLATE }}>
+            {extra?.address ? <p>{String(extra.address)}</p> : null}
+            {extra?.vat ? <p className="mt-1">VAT registration no. {String(extra.vat)}</p> : null}
+          </div>
+        </div>
+        <p className="mt-4 text-[13px]" style={{ color: AAS_SLATE }}>
+          <span className="font-bold" style={{ color: AAS_NAVY }}>Payment terms</span> · Payment is due within 14 days of the invoice date. Late payments may be subject to a 5% fee.
+        </p>
+      </div>
+
+      {/* footer */}
+      <div className="mt-10 flex items-center justify-between px-10 py-5 text-[12px]" style={{ background: AAS_NAVY, color: "#fff" }}>
+        <span><span style={{ color: AAS_GOLD }}>E</span> {AAS_EMAIL}</span>
+        <span><span style={{ color: AAS_GOLD }}>W</span> {AAS_WEB}</span>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Advanced Assessment & Solutions timesheet (Jermaine) ---------- */
+function hmm(mins: number) {
+  const m = Math.max(0, Math.round(Number(mins) || 0));
+  return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
+}
+
+export function AasTimesheet({ rows, from, to, by }: { rows: { date: string; caseTitle: string; task: string; notes?: string; minutes: number }[]; from: string; to: string; by?: string }) {
+  const total = rows.reduce((s, r) => s + Number(r.minutes || 0), 0);
+  const pad = Math.max(0, 12 - rows.length);
+  const dmyKey = (k: string) => { const x = new Date(k.length === 10 ? k + "T00:00:00" : k); const p = (n: number) => String(n).padStart(2, "0"); return `${p(x.getDate())}/${p(x.getMonth() + 1)}/${x.getFullYear()}`; };
+  return (
+    <div
+      className="invoice-doc relative mx-auto w-full max-w-[820px] overflow-hidden bg-white shadow-sm"
+      style={{ fontFamily: "Arial, Helvetica, sans-serif", color: AAS_NAVY, minHeight: 1120 }}
+    >
+      <div className="flex items-start justify-between px-10 py-8" style={{ background: AAS_NAVY }}>
+        <div>
+          <p className="text-[13px] font-bold leading-[1.5] tracking-[0.3em] text-white" style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}>ADVANCED ASSESSMENT</p>
+          <p className="text-[13px] font-bold leading-[1.5] tracking-[0.3em] text-white" style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}>
+            <span style={{ color: AAS_GOLD }}>&amp;</span> SOLUTIONS
+          </p>
+        </div>
+        <p className="text-[30px] font-bold leading-none text-white" style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}>TIMESHEET</p>
+      </div>
+
+      <div className="grid grid-cols-2 gap-8 px-10 py-7" style={{ background: AAS_SOFT }}>
+        <div>
+          <p className="text-[10px] font-bold tracking-[0.22em]" style={{ color: AAS_SLATE }}>COMPLETED BY</p>
+          <p className="mt-2 text-[15px] font-bold">{by || "Jermaine Smith"}</p>
+        </div>
+        <div>
+          <p className="text-[10px] font-bold tracking-[0.22em]" style={{ color: AAS_SLATE }}>TIMESHEET PERIOD</p>
+          <p className="mt-2 text-[15px] font-bold">{dmyKey(from)} to {dmyKey(to)}</p>
+        </div>
+      </div>
+
+      <div className="px-10 pt-7">
+        <table className="w-full border-collapse text-[13px]">
+          <thead>
+            <tr style={{ background: AAS_NAVY, color: "#fff" }}>
+              <th className="px-3 py-3 text-left text-[10px] font-bold tracking-[0.16em]">DATE</th>
+              <th className="px-3 py-3 text-left text-[10px] font-bold tracking-[0.16em]">CASE</th>
+              <th className="px-3 py-3 text-left text-[10px] font-bold tracking-[0.16em]">TASK / ACTIVITY</th>
+              <th className="w-24 px-3 py-3 text-right text-[10px] font-bold tracking-[0.16em]">TOTAL TIME</th>
+              <th className="px-3 py-3 text-left text-[10px] font-bold tracking-[0.16em]">NOTES</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, k) => (
+              <tr key={k} style={{ borderBottom: `1px solid ${AAS_LINE}` }}>
+                <td className="whitespace-nowrap px-3 py-2.5">{dmyKey(r.date)}</td>
+                <td className="px-3 py-2.5">{r.caseTitle || "—"}</td>
+                <td className="px-3 py-2.5">{r.task || "—"}</td>
+                <td className="whitespace-nowrap px-3 py-2.5 text-right font-semibold">{hmm(r.minutes)}</td>
+                <td className="px-3 py-2.5" style={{ color: AAS_SLATE }}>{r.notes || ""}</td>
+              </tr>
+            ))}
+            {Array.from({ length: pad }).map((_x, k) => (
+              <tr key={`p${k}`} style={{ borderBottom: `1px solid ${AAS_LINE}` }}>
+                <td className="px-3 py-2.5">&nbsp;</td><td /><td /><td /><td />
+              </tr>
+            ))}
+            <tr style={{ background: AAS_SOFT }}>
+              <td colSpan={3} className="px-3 py-3 font-bold">Total Time for Period</td>
+              <td className="px-3 py-3 text-right font-bold">{hmm(total)}</td>
+              <td />
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div className="mt-10 flex items-center justify-between px-10 py-5 text-[12px]" style={{ background: AAS_NAVY, color: "#fff" }}>
+        <span><span style={{ color: AAS_GOLD }}>E</span> {AAS_EMAIL}</span>
+        <span><span style={{ color: AAS_GOLD }}>W</span> {AAS_WEB}</span>
       </div>
     </div>
   );

@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { StatusBadge } from "@/components/common";
 import { supabase } from "@/integrations/supabase/client";
 import { portalAction } from "@/lib/portal.functions";
-import { InvoiceDocument } from "@/components/portal/InvoiceDocument";
+import { InvoiceDocument, AasTimesheet } from "@/components/portal/InvoiceDocument";
 import { effectiveStatus, fmtDate, invoiceTotals, money, type LineItem } from "@/lib/format";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -3703,6 +3703,23 @@ function TimeTab({ entries, running, unbilledMins, rate, viewer, act, cards, inv
     return (Number(e.minutes) / 60) * rateForEntry(e);
   };
   const unbilledTotal = unbilled.reduce((s: number, e: Any) => s + amountFor(e), 0);
+  const invExtra = (inv: Any) => {
+    if (!inv || !String(inv.number ?? "").startsWith("JS-")) return undefined;
+    const ids = new Set<string>();
+    for (const e of (entries as Any[])) {
+      if (String(e.invoice_id ?? "") === String(inv.id ?? "")) { const cid = timeCaseMap[String(e.id)]; if (cid) ids.add(cid); }
+    }
+    const names = [...ids].map((c) => caseNamesAll[c]).filter(Boolean);
+    return names.length ? { family: names.join(", ") } : undefined;
+  };
+  const thisWeekKey = londonDay(new Date().toISOString());
+  const [tsFrom, setTsFrom] = useState(() => weekStart(thisWeekKey));
+  const [tsTo, setTsTo] = useState(() => { const d = new Date(weekStart(thisWeekKey) + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + 6); return d.toISOString().slice(0, 10); });
+  const [tsOpen, setTsOpen] = useState(false);
+  const tsRows = (isJerm ? doneAll : [])
+    .filter((e: Any) => { const k = londonDay(String(e.started_at ?? e.created_at)); return k >= tsFrom && k <= tsTo; })
+    .sort((a: Any, b: Any) => String(a.started_at ?? a.created_at).localeCompare(String(b.started_at ?? b.created_at)))
+    .map((e: Any) => ({ date: londonDay(String(e.started_at ?? e.created_at)), caseTitle: caseNamesAll[timeCaseMap[String(e.id)] ?? ""] ?? "", task: String(e.note ?? ""), minutes: Number(e.minutes) }));
   const rateLabel = () => {
     if (isJerm) return jermRate > 0 ? <span>£{jermRate} per hour</span> : <span>Hourly rate not set yet · Natalie will add it</span>;
     const rates = [...new Set(unbilled.map((e: Any) => rateForEntry(e)))].sort((a: number, b: number) => a - b);
@@ -3847,6 +3864,34 @@ function TimeTab({ entries, running, unbilledMins, rate, viewer, act, cards, inv
         )}
       </div>}
 
+      {isJerm && (
+        <div className="pm-card p-5">
+          <h2 className="text-lg font-semibold">Timesheet</h2>
+          <p className="mt-0.5 text-xs text-[#5e5e5e]">Pick a period · it lists your entries with their case, ready to send.</p>
+          <div className="mt-3 flex flex-wrap items-end gap-3">
+            <div className="space-y-1.5"><Label>From</Label><Input type="date" value={tsFrom} onChange={(e) => setTsFrom(e.target.value)} /></div>
+            <div className="space-y-1.5"><Label>To</Label><Input type="date" value={tsTo} onChange={(e) => setTsTo(e.target.value)} /></div>
+            <Button type="button" className="pm-btn" onClick={() => setTsOpen(true)}><FileText className="h-4 w-4" /> View timesheet</Button>
+          </div>
+        </div>
+      )}
+
+      <Dialog open={tsOpen} onOpenChange={setTsOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader><DialogTitle>Timesheet · {fmtDate(tsFrom)} to {fmtDate(tsTo)}</DialogTitle></DialogHeader>
+          <div className="mt-3 max-h-[65vh] overflow-y-auto">
+            <div className="pm-inv-sheet"><AasTimesheet rows={tsRows} from={tsFrom} to={tsTo} by="Jermaine Smith" /></div>
+          </div>
+          <div className="no-print mt-4 flex justify-end gap-2">
+            <Button type="button" variant="outline" className="pm-btn" onClick={() => setTsOpen(false)}>Close</Button>
+            <Button type="button" className="pm-btn-orange" onClick={async () => {
+              try { await downloadInvoicePdf(document.querySelector(".pm-inv-sheet") as HTMLElement, `Timesheet ${tsFrom} to ${tsTo}.pdf`); toast.success("PDF downloaded"); }
+              catch (err: Any) { toast.error(err?.message ?? "Couldn't build the PDF · try again."); }
+            }}><FileDown className="h-4 w-4" /> Download PDF</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       {isJerm && byCaseRows.length > 0 && (
         <div className="pm-card p-5">
           <h2 className="text-lg font-semibold">By case</h2>
@@ -3876,12 +3921,6 @@ function TimeTab({ entries, running, unbilledMins, rate, viewer, act, cards, inv
         </div>
       )}
 
-      {isJerm && !((client as Any)?.portal_prefs?.jerm_bank?.account_number) && (
-        <div className="pm-card p-5" style={{ borderLeft: "4px solid #e8a13a" }}>
-          <h2 className="text-base font-semibold">Bank details outstanding</h2>
-          <p className="mt-1 text-sm text-[#5e5e5e]">Your sort code and account number haven&apos;t been added yet, so any invoice you raise will show placeholders. Natalie will add them as soon as you send them over &mdash; they&apos;ll appear on every future invoice automatically.</p>
-        </div>
-      )}
       <div className="pm-card p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-semibold">Invoices</h2>
@@ -3942,7 +3981,7 @@ function TimeTab({ entries, running, unbilledMins, rate, viewer, act, cards, inv
         <DialogContent className="max-w-2xl">
           <DialogHeader><DialogTitle>Invoice {viewInv?.number}</DialogTitle></DialogHeader>
           <div className="mt-3 max-h-[65vh] overflow-y-auto">
-            <InvoiceSheet inv={viewInv} client={client} />
+            <InvoiceSheet inv={viewInv} client={client} extra={invExtra(viewInv)} />
           </div>
           <div className="no-print mt-4 flex justify-end gap-2">
             <Button type="button" variant="outline" className="pm-btn" onClick={() => setViewInv(null)}>Close</Button>
@@ -4121,13 +4160,13 @@ function ManualLog({ act, cards, todayKey, actor, jerm, cases, rate }: Any) {
   );
 }
 
-export function InvoiceSheet({ inv, client }: Any) {
+export function InvoiceSheet({ inv, client, extra }: Any) {
   if (!inv) return null;
   const accName = client?.company || client?.name || "Advanced Assessment & Solutions";
   const email = client?.email || "";
   return (
     <div className="pm-inv-sheet">
-      <InvoiceDocument inv={{ ...inv, clientName: accName, clientCompany: client?.name ?? null, clientEmail: email }} jermBank={((client as Any)?.portal_prefs?.jerm_bank ?? null)} />
+      <InvoiceDocument inv={{ ...inv, clientName: accName, clientCompany: client?.name ?? null, clientEmail: email }} jermBank={((client as Any)?.portal_prefs?.jerm_bank ?? null)} extra={extra} />
     </div>
   );
 }
