@@ -2908,6 +2908,8 @@ const TEMPLATE_CARDS: { key: string; title: string; desc: string; kind: string; 
   { key: "plan", title: "Assessment Plan Template", desc: "Complete within 7 days of instruction, then send to Sara to circulate.", kind: "Word", Icon: ClipboardList },
   { key: "evaluation", title: "MALD® Evaluation Table", desc: "Blank evaluation table — rate every area Green, Amber or Red with the parent.", kind: "Word", Icon: Check },
   { key: "engagement", title: "Poor Engagement Letter", desc: "Send when appointments are missed — log the dates, next sessions and the filing deadline.", kind: "Word", Icon: Mail },
+  { key: "invoice-template", title: "Invoice Template", desc: "How your invoices look when you raise one in the portal — one layout, your details filled in.", kind: "Word", Icon: FileText },
+  { key: "timesheet", title: "Timesheet Template", desc: "Timesheet layout for your hours — date, case, task, time and notes.", kind: "Word", Icon: ClipboardList },
   { key: "signature", title: "My Email Signature", desc: "Your Advanced Assessment & Solutions email signature.", kind: "Signature", Icon: Mail },
   { key: "welcome", title: "Welcome Pack", desc: "The pack families receive at the start of an assessment.", kind: "PDF", Icon: FolderOpen },
   { key: "policies", title: "Policies", desc: "Advanced Assessment & Solutions policies and procedures.", kind: "PDF", Icon: ShieldCheck },
@@ -3694,7 +3696,12 @@ function TimeTab({ entries, running, unbilledMins, rate, viewer, act, cards, inv
     for (const p of periods) { const from = String(p?.from ?? ""); if (from && from <= day) r = Number(p.rate) || r; }
     return r;
   };
-  const amountFor = (e: Any) => (Number(e.minutes) / 60) * rateForEntry(e);
+  const timeAmtMap: Record<string, number> = (prefsC.time_amounts && typeof prefsC.time_amounts === "object") ? prefsC.time_amounts : {};
+  const amountFor = (e: Any) => {
+    const ov = Number(timeAmtMap[String(e.id)]);
+    if (Number.isFinite(ov) && ov > 0) return ov;
+    return (Number(e.minutes) / 60) * rateForEntry(e);
+  };
   const unbilledTotal = unbilled.reduce((s: number, e: Any) => s + amountFor(e), 0);
   const rateLabel = () => {
     if (isJerm) return jermRate > 0 ? <span>£{jermRate} per hour</span> : <span>Hourly rate not set yet · Natalie will add it</span>;
@@ -3704,10 +3711,10 @@ function TimeTab({ entries, running, unbilledMins, rate, viewer, act, cards, inv
   };
   const jermMiles: Any[] = isJerm ? ((Array.isArray(prefsC.mileage) ? prefsC.mileage : []).filter((m: Any) => String(m?.driver ?? "") === "Jermaine")) : [];
   const byCaseRows = (() => {
-    const map = new Map<string, { mins: number; miles: number }>();
-    for (const e of doneAll) { const id = timeCaseMap[String(e.id)]; if (!id) continue; const g = map.get(id) ?? { mins: 0, miles: 0 }; g.mins += Number(e.minutes); map.set(id, g); }
-    for (const x of jermMiles) { const id = String(x?.caseId ?? ""); if (!id) continue; const g = map.get(id) ?? { mins: 0, miles: 0 }; g.miles += Number(x.miles || 0); map.set(id, g); }
-    return [...map.entries()].map(([id, v]) => ({ id, title: caseNamesAll[id] ?? "Case", mins: v.mins, miles: v.miles })).sort((a, b) => (b.mins + b.miles) - (a.mins + a.miles));
+    const map = new Map<string, { mins: number; miles: number; amt: number }>();
+    for (const e of doneAll) { const id = timeCaseMap[String(e.id)]; if (!id) continue; const g = map.get(id) ?? { mins: 0, miles: 0, amt: 0 }; g.mins += Number(e.minutes); g.amt += amountFor(e); map.set(id, g); }
+    for (const x of jermMiles) { const id = String(x?.caseId ?? ""); if (!id) continue; const g = map.get(id) ?? { mins: 0, miles: 0, amt: 0 }; g.miles += Number(x.miles || 0); map.set(id, g); }
+    return [...map.entries()].map(([id, v]) => ({ id, title: caseNamesAll[id] ?? "Case", mins: v.mins, miles: v.miles, amt: v.amt })).sort((a, b) => (b.mins + b.miles) - (a.mins + a.miles));
   })();
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -3814,7 +3821,7 @@ function TimeTab({ entries, running, unbilledMins, rate, viewer, act, cards, inv
                       <td colSpan={5} className="pb-1 pt-3 text-xs font-semibold text-[#5e5e5e]">{day === todayKey ? "Today" : dayLabel(day)} · {fmtMins(list.reduce((s: number, e: Any) => s + Number(e.minutes), 0))}</td>
                     </tr>
                     {list.sort((a: Any, b: Any) => String(b.started_at ?? b.created_at).localeCompare(String(a.started_at ?? a.created_at))).map((e: Any) => (
-                      <JermEntryRow key={e.id} e={e} cases={jermCases} caseId={timeCaseMap[String(e.id)] ?? ""} caseTitle={caseNamesAll[timeCaseMap[String(e.id)] ?? ""] ?? ""} rate={jermRate} act={act} />
+                      <JermEntryRow key={e.id} e={e} cases={jermCases} caseId={timeCaseMap[String(e.id)] ?? ""} caseTitle={caseNamesAll[timeCaseMap[String(e.id)] ?? ""] ?? ""} rate={jermRate} amountOverride={Number(timeAmtMap[String(e.id)] ?? 0)} act={act} />
                     ))}
                   </Fragment>
                 ))}
@@ -3859,7 +3866,7 @@ function TimeTab({ entries, running, unbilledMins, rate, viewer, act, cards, inv
                   <tr key={r.id} className="border-t border-[#f0f1f3]">
                     <td className="py-2.5 pr-3 font-medium">{r.title}</td>
                     <td className="whitespace-nowrap py-2.5 pr-3">{fmtMins(r.mins)}</td>
-                    <td className="whitespace-nowrap py-2.5 pr-3 text-right font-medium">{jermRate > 0 ? money(jermAmount(r.mins, jermRate)) : "—"}</td>
+                    <td className="whitespace-nowrap py-2.5 pr-3 text-right font-medium">{r.amt > 0 ? money(r.amt) : "—"}</td>
                     <td className="whitespace-nowrap py-2.5 pl-3 text-right">{r.miles ? `${r.miles} mi · ${money(Math.min(r.miles, MILEAGE_CAP) * MILEAGE_RATE)}` : "—"}</td>
                   </tr>
                 ))}
@@ -3993,26 +4000,29 @@ function EntryRow({ e, cardTitle, isNat, act }: Any) {
   );
 }
 
-function JermEntryRow({ e, cases, caseId, caseTitle, rate, act }: Any) {
+function JermEntryRow({ e, cases, caseId, caseTitle, rate, amountOverride, act }: Any) {
   const [open, setOpen] = useState(false);
   const [eh, setEh] = useState(String(Math.floor(Number(e.minutes) / 60)));
   const [em, setEm] = useState(String(Number(e.minutes) % 60));
   const [note, setNote] = useState(e.note ?? "");
   const [cid, setCid] = useState(caseId ?? "");
+  const [eAmt, setEAmt] = useState(Number(amountOverride) > 0 ? String(amountOverride) : "");
   const [confirm, setConfirm] = useState(false);
   const opts: Any[] = Array.isArray(cases) ? cases : [];
-  const amount = rate > 0 ? (Number(e.minutes) / 60) * Number(rate) : 0;
+  const autoAmount = rate > 0 ? (Number(e.minutes) / 60) * Number(rate) : 0;
+  const amount = Number(amountOverride) > 0 ? Number(amountOverride) : autoAmount;
   const liveMins = (Number(eh) || 0) * 60 + (Number(em) || 0);
+  const liveAuto = rate > 0 ? (liveMins / 60) * Number(rate) : 0;
   return (
     <tr className="border-t border-[#f0f1f3] align-top">
       <td className="py-2.5 pr-3 font-medium">{caseTitle || <span className="text-[#9aa0a6]">General</span>}</td>
       <td className="whitespace-nowrap py-2.5 pr-3">{fmtMins(e.minutes)}</td>
-      <td className="whitespace-nowrap py-2.5 pr-3 text-right font-medium">{rate > 0 ? money(amount) : "—"}</td>
+      <td className="whitespace-nowrap py-2.5 pr-3 text-right font-medium">{amount > 0 ? money(amount) : "—"}</td>
       <td className="py-2.5 pl-3 text-[#5e5e5e]">{e.note || "—"}</td>
       <td className="whitespace-nowrap py-2.5 pl-2 text-right">
         <span className="inline-flex items-center gap-1">
           {e.billed ? <span className="pm-chip line">Invoiced</span> : null}
-          <IconBtn label="Edit entry" onClick={() => { setEh(String(Math.floor(Number(e.minutes) / 60))); setEm(String(Number(e.minutes) % 60)); setNote(e.note ?? ""); setCid(caseId ?? ""); setOpen(true); }}><Pencil className="h-3.5 w-3.5" /></IconBtn>
+          <IconBtn label="Edit entry" onClick={() => { setEh(String(Math.floor(Number(e.minutes) / 60))); setEm(String(Number(e.minutes) % 60)); setNote(e.note ?? ""); setCid(caseId ?? ""); setEAmt(Number(amountOverride) > 0 ? String(amountOverride) : ""); setOpen(true); }}><Pencil className="h-3.5 w-3.5" /></IconBtn>
           <IconBtn label="Delete entry" danger={confirm} onClick={() => {
             if (confirm) { act({ type: "timeDelete", id: e.id }, "Entry removed"); setConfirm(false); }
             else { setConfirm(true); setTimeout(() => setConfirm(false), 2600); }
@@ -4033,11 +4043,15 @@ function JermEntryRow({ e, cases, caseId, caseTitle, rate, act }: Any) {
                 <div className="space-y-1.5"><Label>Minutes</Label><Input type="number" min="0" max="59" value={em} onChange={(ev) => setEm(ev.target.value)} /></div>
               </div>
               <div className="space-y-1.5"><Label>Note</Label><Input value={note} onChange={(ev) => setNote(ev.target.value)} /></div>
-              <p className="text-xs text-[#5e5e5e]">£ amount · {rate > 0 ? money((liveMins / 60) * Number(rate)) : "hourly rate not set yet"}</p>
+              <div className="space-y-1.5">
+                <Label>£ amount</Label>
+                <Input type="number" min="0" step="0.01" placeholder={liveAuto > 0 ? liveAuto.toFixed(2) : "0.00"} value={eAmt} onChange={(ev) => setEAmt(ev.target.value)} />
+                <p className="text-[11px] text-[#5e5e5e]">Leave blank to work it out from the hourly rate{rate > 0 ? ` (£${rate}/hr = ${money(liveAuto)})` : ""}.</p>
+              </div>
             </div>
             <Button type="button" className="pm-btn mt-5 w-full" onClick={async () => {
               if (!liveMins || liveMins <= 0) { toast.error("Enter how long you worked."); return; }
-              const r = await act({ type: "timeUpdate", id: e.id, minutes: liveMins, note: note.trim(), caseId: cid || "" }, "Entry updated");
+              const r = await act({ type: "timeUpdate", id: e.id, minutes: liveMins, note: note.trim(), caseId: cid || "", amount: eAmt.trim() === "" ? null : Number(eAmt) }, "Entry updated");
               if (r) setOpen(false);
             }}>Save entry</Button>
           </DialogContent>
@@ -4054,6 +4068,7 @@ function ManualLog({ act, cards, todayKey, actor, jerm, cases, rate }: Any) {
   const [note, setNote] = useState("");
   const [cardId, setCardId] = useState("");
   const [caseId, setCaseId] = useState("");
+  const [amt, setAmt] = useState("");
   const [busy, setBusy] = useState(false);
   const total = (Number(h) || 0) * 60 + (Number(m) || 0);
   const open = cards.filter((c: Any) => c.status !== "done").slice(0, 50);
@@ -4064,9 +4079,9 @@ function ManualLog({ act, cards, todayKey, actor, jerm, cases, rate }: Any) {
       e.preventDefault();
       if (!total) { toast.error("Enter how long you worked."); return; }
       setBusy(true);
-      const r = await act({ type: "timeAdd", date, minutes: total, note: note.trim(), cardId: jerm ? undefined : (cardId || undefined), caseId: jerm ? (caseId || undefined) : undefined, actor }, "Time logged");
+      const r = await act({ type: "timeAdd", date, minutes: total, note: note.trim(), cardId: jerm ? undefined : (cardId || undefined), caseId: jerm ? (caseId || undefined) : undefined, amount: jerm && amt.trim() !== "" ? Number(amt) : undefined, actor }, "Time logged");
       setBusy(false);
-      if (r) { setH(""); setM(""); setNote(""); setCardId(""); }
+      if (r) { setH(""); setM(""); setNote(""); setCardId(""); setAmt(""); }
     }}>
       <h2 className="text-lg font-semibold">Log time manually</h2>
       <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-5">
@@ -4096,11 +4111,12 @@ function ManualLog({ act, cards, todayKey, actor, jerm, cases, rate }: Any) {
         )}
         {jerm && (
           <div className="space-y-1.5"><Label>£ amount</Label>
-            <div className="flex h-9 min-w-24 items-center justify-center rounded-md border border-input px-3 text-sm font-semibold">{amount > 0 ? money(amount) : (total ? "—" : "£0.00")}</div>
+            <Input type="number" min="0" step="0.01" placeholder={amount > 0 ? amount.toFixed(2) : "Auto"} value={amt} onChange={(e) => setAmt(e.target.value)} className="h-9 w-28" />
           </div>
         )}
         <Button type="submit" className="pm-btn-orange h-9" disabled={busy}>Add entry</Button>
       </div>
+      {jerm && <p className="mt-2 text-[11px] text-[#5e5e5e]">£ amount is optional — leave it blank and it&apos;s worked out from the hourly rate.</p>}
     </form>
   );
 }

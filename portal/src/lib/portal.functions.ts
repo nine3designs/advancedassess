@@ -151,8 +151,8 @@ type Action =
   | { type: "mileageCalc"; from: string; to: string }
   | { type: "timeStart"; note?: string; cardId?: string }
   | { type: "timeStop"; id: string }
-  | { type: "timeAdd"; date: string; minutes: number; note?: string; cardId?: string; caseId?: string; actor?: string }
-  | { type: "timeUpdate"; id: string; minutes: number; note?: string; caseId?: string }
+  | { type: "timeAdd"; date: string; minutes: number; note?: string; cardId?: string; caseId?: string; amount?: number; actor?: string }
+  | { type: "timeUpdate"; id: string; minutes: number; note?: string; caseId?: string; amount?: number | null }
   | { type: "timeDelete"; id: string }
   | { type: "timeInvoice"; entryIds?: string[]; tasks?: { id: string; title: string; notes?: string | null; rate: number }[]; dueDays?: number; actor?: string }
   | { type: "uploadInvoice"; fileName: string; title?: string; dataUri: string }
@@ -473,12 +473,23 @@ export const portalAction = createServerFn({ method: "POST" })
       if (!/^\d{4}-\d{2}-\d{2}$/.test(String(a.date))) throw new Error("Pick a date.");
       const { data: newRow, error } = await admin.from("time_entries").insert({ client_id: cid, card_id: a.cardId || null, started_at: `${a.date}T09:00:00Z`, ended_at: `${a.date}T09:00:00Z`, minutes: mins, note: a.note ? String(a.note).slice(0, 300) : null, created_by: a.actor === "Natalie" ? "Natalie" : a.actor === "Jermaine" ? "Jermaine" : "Sara" }).select("id").single();
       if (error || !newRow) throw new Error("Time tracking isn't ready yet · please check back soon.");
-      if (a.caseId) {
+      const newAmt = Number(a.amount);
+      const hasAmt = Number.isFinite(newAmt) && newAmt > 0;
+      if (a.caseId || hasAmt) {
         const { data: curC } = await admin.from("clients").select("portal_prefs").eq("id", cid).maybeSingle();
         const prefsC = (((curC as Any)?.portal_prefs ?? {}) as Any);
-        const map: Any = { ...((prefsC.time_cases && typeof prefsC.time_cases === "object") ? prefsC.time_cases : {}) };
-        map[String((newRow as Any).id)] = String(a.caseId).slice(0, 80);
-        await admin.from("clients").update({ portal_prefs: { ...prefsC, time_cases: map } }).eq("id", cid);
+        const nextPrefs: Any = { ...prefsC };
+        if (a.caseId) {
+          const map: Any = { ...((prefsC.time_cases && typeof prefsC.time_cases === "object") ? prefsC.time_cases : {}) };
+          map[String((newRow as Any).id)] = String(a.caseId).slice(0, 80);
+          nextPrefs.time_cases = map;
+        }
+        if (hasAmt) {
+          const amap: Any = { ...((prefsC.time_amounts && typeof prefsC.time_amounts === "object") ? prefsC.time_amounts : {}) };
+          amap[String((newRow as Any).id)] = Math.round(newAmt * 100) / 100;
+          nextPrefs.time_amounts = amap;
+        }
+        await admin.from("clients").update({ portal_prefs: nextPrefs }).eq("id", cid);
       }
       await admin.from("activity_log").insert({ client_id: cid, actor: a.actor === "Natalie" ? "Natalie" : a.actor === "Jermaine" ? "Jermaine" : "client", message: `logged ${fmtMins(mins)} on ${a.date}` });
       return { ok: true };
@@ -488,12 +499,22 @@ export const portalAction = createServerFn({ method: "POST" })
       if (!mins || mins <= 0) throw new Error("Enter the minutes worked.");
       const { error } = await admin.from("time_entries").update({ minutes: mins, note: a.note ? String(a.note).slice(0, 300) : null }).eq("id", a.id).eq("client_id", cid);
       if (error) throw new Error("Could not update the entry.");
-      if (a.caseId !== undefined) {
+      if (a.caseId !== undefined || a.amount !== undefined) {
         const { data: curC } = await admin.from("clients").select("portal_prefs").eq("id", cid).maybeSingle();
         const prefsC = (((curC as Any)?.portal_prefs ?? {}) as Any);
-        const map: Any = { ...((prefsC.time_cases && typeof prefsC.time_cases === "object") ? prefsC.time_cases : {}) };
-        if (a.caseId) map[String(a.id)] = String(a.caseId).slice(0, 80); else delete map[String(a.id)];
-        await admin.from("clients").update({ portal_prefs: { ...prefsC, time_cases: map } }).eq("id", cid);
+        const nextPrefs: Any = { ...prefsC };
+        if (a.caseId !== undefined) {
+          const map: Any = { ...((prefsC.time_cases && typeof prefsC.time_cases === "object") ? prefsC.time_cases : {}) };
+          if (a.caseId) map[String(a.id)] = String(a.caseId).slice(0, 80); else delete map[String(a.id)];
+          nextPrefs.time_cases = map;
+        }
+        if (a.amount !== undefined) {
+          const amap: Any = { ...((prefsC.time_amounts && typeof prefsC.time_amounts === "object") ? prefsC.time_amounts : {}) };
+          const upAmt = (a.amount === null || (a.amount as Any) === "") ? NaN : Number(a.amount);
+          if (Number.isFinite(upAmt) && upAmt > 0) amap[String(a.id)] = Math.round(upAmt * 100) / 100; else delete amap[String(a.id)];
+          nextPrefs.time_amounts = amap;
+        }
+        await admin.from("clients").update({ portal_prefs: nextPrefs }).eq("id", cid);
       }
       return { ok: true };
     }
@@ -502,10 +523,13 @@ export const portalAction = createServerFn({ method: "POST" })
       if (error) throw new Error("Could not remove the entry.");
       const { data: curC } = await admin.from("clients").select("portal_prefs").eq("id", cid).maybeSingle();
       const prefsC = (((curC as Any)?.portal_prefs ?? {}) as Any);
-      if (prefsC.time_cases && typeof prefsC.time_cases === "object" && prefsC.time_cases[String(a.id)]) {
-        const map: Any = { ...prefsC.time_cases };
-        delete map[String(a.id)];
-        await admin.from("clients").update({ portal_prefs: { ...prefsC, time_cases: map } }).eq("id", cid);
+      const hadCase = !!(prefsC.time_cases && typeof prefsC.time_cases === "object" && prefsC.time_cases[String(a.id)]);
+      const hadAmt = !!(prefsC.time_amounts && typeof prefsC.time_amounts === "object" && prefsC.time_amounts[String(a.id)] !== undefined);
+      if (hadCase || hadAmt) {
+        const nextPrefs: Any = { ...prefsC };
+        if (hadCase) { const map: Any = { ...prefsC.time_cases }; delete map[String(a.id)]; nextPrefs.time_cases = map; }
+        if (hadAmt) { const amap: Any = { ...prefsC.time_amounts }; delete amap[String(a.id)]; nextPrefs.time_amounts = amap; }
+        await admin.from("clients").update({ portal_prefs: nextPrefs }).eq("id", cid);
       }
       return { ok: true };
     }
@@ -525,6 +549,12 @@ export const portalAction = createServerFn({ method: "POST" })
       const jermRate = Number(prefs.jerm_rate ?? 0);
       if (isJermActor && !(jermRate > 0)) throw new Error("Your hourly rate hasn't been set yet · ask Natalie to add it, then try again.");
       const rate = isJermActor ? jermRate : Number(prefs.rate ?? 17);
+      const timeAmounts: Any = (prefs.time_amounts && typeof prefs.time_amounts === "object") ? prefs.time_amounts : {};
+      const entryAmount = (e: Any) => {
+        const ov = Number(timeAmounts[String(e?.id)]);
+        if (Number.isFinite(ov) && ov > 0) return ov;
+        return (Number(e?.minutes) / 60) * rateFor(e);
+      };
       const periods: Any[] = isJermActor ? [] : (Array.isArray(prefs.rate_periods) ? prefs.rate_periods : []).slice(0, 50);
       const rateFor = (e: Any) => {
         if (isJermActor) return jermRate;
@@ -545,7 +575,7 @@ export const portalAction = createServerFn({ method: "POST" })
       }
       const dayItems: LineItem[] = [...byDay.entries()].sort((x, y) => x[0].localeCompare(y[0])).map(([key, g]) => {
         const dayEntries = open.filter((e) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date(e.started_at ?? e.created_at)) === key);
-        const amount = dayEntries.reduce((sum, e) => sum + (Number(e.minutes) / 60) * rateFor(e), 0);
+        const amount = dayEntries.reduce((sum, e) => sum + entryAmount(e), 0);
         const hours = Math.round((g.mins / 60) * 100) / 100;
         return {
           description: `${a.actor === "Jermaine" ? "Assessment & admin support" : "Design & admin support"} · ${dayFmt.format(new Date(key + "T12:00:00Z"))}${g.notes.length ? ` · ${g.notes.join("; ").slice(0, 180)}` : ""}`,
