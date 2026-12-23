@@ -3670,10 +3670,11 @@ function EditCard({ card, onSave, onDelete }: { card: Any; onSave: (title: strin
 /* ---------------- time ---------------- */
 
 function TimeTab({ entries, running, unbilledMins, rate, viewer, act, cards, invoices: allInvoices, files, client }: Any) {
-  const invoices = (allInvoices ?? []).filter((i: Any) => i.status !== "draft" && (viewer !== "Jermaine" || String(i.number ?? "").startsWith("JS-")));
+  const invoices = (allInvoices ?? []).filter((i: Any) => (i.status !== "draft" || viewer === "Jermaine") && (viewer !== "Jermaine" || String(i.number ?? "").startsWith("JS-")));
   const [viewInv, setViewInv] = useState<Any | null>(null);
   const [showPaid, setShowPaid] = useState(false);
-  const unpaidInv = invoices.filter((i: Any) => effectiveStatus(i) !== "paid");
+  const draftInv = invoices.filter((i: Any) => i.status === "draft");
+  const unpaidInv = invoices.filter((i: Any) => i.status !== "draft" && effectiveStatus(i) !== "paid");
   const paidInv = invoices.filter((i: Any) => effectiveStatus(i) === "paid");
   const dueTotal = unpaidInv.reduce((t: number, i: Any) => t + invoiceTotals(i.items as LineItem[], i.tax_rate).total, 0);
   const isNat = viewer === "Natalie";
@@ -3700,6 +3701,7 @@ function TimeTab({ entries, running, unbilledMins, rate, viewer, act, cards, inv
   const amountFor = (e: Any) => {
     const ov = Number(timeAmtMap[String(e.id)]);
     if (Number.isFinite(ov) && ov > 0) return ov;
+    if (isJerm) return 0;
     return (Number(e.minutes) / 60) * rateForEntry(e);
   };
   const unbilledTotal = unbilled.reduce((s: number, e: Any) => s + amountFor(e), 0);
@@ -3721,7 +3723,12 @@ function TimeTab({ entries, running, unbilledMins, rate, viewer, act, cards, inv
     .sort((a: Any, b: Any) => String(a.started_at ?? a.created_at).localeCompare(String(b.started_at ?? b.created_at)))
     .map((e: Any) => ({ date: londonDay(String(e.started_at ?? e.created_at)), caseTitle: caseNamesAll[timeCaseMap[String(e.id)] ?? ""] ?? "", task: String(e.note ?? ""), minutes: Number(e.minutes) }));
   const rateLabel = () => {
-    if (isJerm) return jermRate > 0 ? <span>£{jermRate} per hour</span> : <span>Hourly rate not set yet · Natalie will add it</span>;
+    if (isJerm) {
+      const missing = unbilled.filter((e: Any) => !(amountFor(e) > 0)).length;
+      return missing > 0
+        ? <span>{missing === 1 ? "1 entry has" : `${missing} entries have`} no £ amount yet · tap Edit to add it</span>
+        : <span>Your invoice uses the £ amount on each entry</span>;
+    }
     const rates = [...new Set(unbilled.map((e: Any) => rateForEntry(e)))].sort((a: number, b: number) => a - b);
     if (rates.length === 1) return <span>£{rates[0]} per hour</span>;
     return <span>{rates.map((r: number, i: number) => (i ? " · " : "") + `£${r}/hr`).join("")} (mixed rates)</span>;
@@ -3807,7 +3814,7 @@ function TimeTab({ entries, running, unbilledMins, rate, viewer, act, cards, inv
               setBusy(true);
               const r = await act({ type: "timeInvoice", actor: viewer, dueDays: isJerm ? 28 : undefined });
               setBusy(false);
-              if (r?.number) toast.success(`Invoice ${r.number} created as a draft · review & send it in your studio`);
+              if (r?.number) toast.success(isJerm ? `Invoice ${r.number} created · open it in the list below to download` : `Invoice ${r.number} created as a draft · review & send it in your studio`);
             }}><FileText className="h-4 w-4" /> Create invoice · {fmtMins(myUnbilledMins)} · {money(unbilledTotal)}</Button>
             <p className="mt-2 text-xs text-[#5e5e5e]">Creates a draft invoice (one line per day) in your studio · nothing is sent to Sara until you mark it sent.</p>
           </div>
@@ -3936,7 +3943,7 @@ function TimeTab({ entries, running, unbilledMins, rate, viewer, act, cards, inv
             <table className="w-full text-sm">
               <thead className="text-left text-xs uppercase tracking-wider text-[#5e5e5e]"><tr><th className="pb-2">Invoice</th><th className="pb-2">Issued</th><th className="pb-2">Due</th><th className="pb-2">Status</th><th className="pb-2 text-right">Total</th><th className="pb-2 text-right">PDF</th></tr></thead>
               <tbody>
-                {(isNat ? invoices : (showPaid ? [...unpaidInv, ...paidInv] : unpaidInv)).map((i: Any) => (
+                {(isNat ? invoices : (showPaid ? [...draftInv, ...unpaidInv, ...paidInv] : [...draftInv, ...unpaidInv])).map((i: Any) => (
                   <tr key={i.id} className="border-t border-[#f0f1f3]">
                     <td className="py-2.5 font-medium">{i.number}</td>
                     <td className="py-2.5 text-[#5e5e5e]">{fmtDate(i.issue_date)}</td>
@@ -4085,7 +4092,7 @@ function JermEntryRow({ e, cases, caseId, caseTitle, rate, amountOverride, act }
               <div className="space-y-1.5">
                 <Label>£ amount</Label>
                 <Input type="number" min="0" step="0.01" placeholder={liveAuto > 0 ? liveAuto.toFixed(2) : "0.00"} value={eAmt} onChange={(ev) => setEAmt(ev.target.value)} />
-                <p className="text-[11px] text-[#5e5e5e]">Leave blank to work it out from the hourly rate{rate > 0 ? ` (£${rate}/hr = ${money(liveAuto)})` : ""}.</p>
+                <p className="text-[11px] text-[#5e5e5e]">The amount for this work · this is what your invoice will show.{rate > 0 ? ` Leave blank to use £${rate}/hr (${money(liveAuto)}).` : ""}</p>
               </div>
             </div>
             <Button type="button" className="pm-btn mt-5 w-full" onClick={async () => {
@@ -4155,7 +4162,7 @@ function ManualLog({ act, cards, todayKey, actor, jerm, cases, rate }: Any) {
         )}
         <Button type="submit" className="pm-btn-orange h-9" disabled={busy}>Add entry</Button>
       </div>
-      {jerm && <p className="mt-2 text-[11px] text-[#5e5e5e]">£ amount is optional — leave it blank and it&apos;s worked out from the hourly rate.</p>}
+      {jerm && <p className="mt-2 text-[11px] text-[#5e5e5e]">Add the £ amount for this work — it&apos;s what your invoice will show. You can change it later with Edit.</p>}
     </form>
   );
 }

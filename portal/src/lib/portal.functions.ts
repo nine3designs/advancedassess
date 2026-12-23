@@ -547,14 +547,18 @@ export const portalAction = createServerFn({ method: "POST" })
       const prefs = ((client as Any).portal_prefs ?? {}) as Any;
       const isJermActor = a.actor === "Jermaine";
       const jermRate = Number(prefs.jerm_rate ?? 0);
-      if (isJermActor && !(jermRate > 0)) throw new Error("Your hourly rate hasn't been set yet · ask Natalie to add it, then try again.");
       const rate = isJermActor ? jermRate : Number(prefs.rate ?? 17);
       const timeAmounts: Any = (prefs.time_amounts && typeof prefs.time_amounts === "object") ? prefs.time_amounts : {};
       const entryAmount = (e: Any) => {
         const ov = Number(timeAmounts[String(e?.id)]);
         if (Number.isFinite(ov) && ov > 0) return ov;
+        if (isJermActor) return 0;
         return (Number(e?.minutes) / 60) * rateFor(e);
       };
+      if (isJermActor) {
+        const missing = open.filter((e) => !(entryAmount(e) > 0)).length;
+        if (missing > 0) throw new Error(`${missing === 1 ? "1 entry has" : `${missing} entries have`} no £ amount yet · tap Edit on ${missing === 1 ? "it" : "them"}, add the amount, then try again.`);
+      }
       const periods: Any[] = isJermActor ? [] : (Array.isArray(prefs.rate_periods) ? prefs.rate_periods : []).slice(0, 50);
       const rateFor = (e: Any) => {
         if (isJermActor) return jermRate;
@@ -580,7 +584,7 @@ export const portalAction = createServerFn({ method: "POST" })
         return {
           description: `${a.actor === "Jermaine" ? "Assessment & admin support" : "Design & admin support"} · ${dayFmt.format(new Date(key + "T12:00:00Z"))}${g.notes.length ? ` · ${g.notes.join("; ").slice(0, 180)}` : ""}`,
           quantity: hours,
-          rate: hours > 0 ? Math.round((amount / hours) * 100) / 100 : rate,
+          rate: hours > 0 ? (isJermActor ? amount / hours : Math.round((amount / hours) * 100) / 100) : rate,
         };
       });
       const items: LineItem[] = [...dayItems, ...taskLines];
@@ -596,7 +600,7 @@ export const portalAction = createServerFn({ method: "POST" })
       const due = new Date(Date.now() + (a.actor === "Jermaine" ? 28 : 7) * 86400000).toISOString().slice(0, 10);
       const usedRates = [...new Set(open.map((e) => rateFor(e)))].sort((x, y) => x - y);
       const rateLabel = usedRates.length === 1 ? `at £${usedRates[0]}/hour` : `at mixed hourly rates (£${usedRates.join("/hr + £")}/hr)`;
-      const draftNotes = `Generated from ${totalHours} logged hours ${rateLabel}` + (taskLines.length ? ` + ${taskLines.length} board ${taskLines.length === 1 ? "task" : "tasks"}` : "") + (a.actor === "Jermaine" ? ` · payable within 28 days` : "");
+      const draftNotes = (isJermActor ? `Generated from ${totalHours} logged hours` : `Generated from ${totalHours} logged hours ${rateLabel}`) + (taskLines.length ? ` + ${taskLines.length} board ${taskLines.length === 1 ? "task" : "tasks"}` : "") + (a.actor === "Jermaine" ? ` · payable within 28 days` : "");
       const { data: inv, error } = await admin.from("invoices").insert({ client_id: cid, number, issue_date: today, due_date: due, status: "draft", items, tax_rate: 0, notes: draftNotes }).select("id,number").single();
       if (error || !inv) throw new Error("Could not create the invoice · please try again.");
       if (open.length) await admin.from("time_entries").update({ billed: true, invoice_id: (inv as Any).id }).in("id", open.map((e) => e.id));

@@ -216,9 +216,9 @@ export function AasInvoice({ inv, extra }: { inv: Any; extra?: Any }) {
               <tr key={k} style={{ borderBottom: `1px solid ${AAS_LINE}` }}>
                 <td className="px-4 py-3 align-top">
                   <p className="leading-snug">{lineDesc(i.description)}</p>
-                  <p className="mt-1 text-[12px]" style={{ color: AAS_SLATE }}>
-                    {Number(i.quantity || 0)} hrs × {money(Number(i.rate || 0))}
-                  </p>
+                  {Number(i.quantity || 0) === 1 ? null : (
+                    <p className="mt-1 text-[12px]" style={{ color: AAS_SLATE }}>{Number(i.quantity || 0)} hrs</p>
+                  )}
                 </td>
                 <td className="px-4 py-3 text-right align-top font-semibold">{money(Number(i.quantity || 0) * Number(i.rate || 0))}</td>
               </tr>
