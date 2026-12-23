@@ -110,6 +110,22 @@ export function optimisticPortalPatch(p: Any, action: Any): Any | null {
       const kind = action.kind === "amend" ? "amend" : "report";
       return patchCase(action.id, (c) => { const k = `${slot}:${kind}`; const qa = { ...(c.qa ?? {}) }; qa[k] = drop(qa[k], action.fileId); return { ...c, qa }; });
     }
+    case "weeklyToggle": {
+      const w: Any = (prefs.weekly && typeof prefs.weekly === "object") ? prefs.weekly : {};
+      const done: Any = { ...(w.done && typeof w.done === "object" ? w.done : {}) };
+      const wk = weekStart(londonDay(new Date().toISOString()));
+      const cur: Any = { ...(done[wk] && typeof done[wk] === "object" ? done[wk] : {}) };
+      if (action.on) cur[id] = { at: new Date().toISOString(), by: String(action.actor ?? "Sara") };
+      else delete cur[id];
+      if (Object.keys(cur).length) done[wk] = cur; else delete done[wk];
+      return withPrefs({ weekly: { ...w, done } });
+    }
+    case "weeklyAdd": {
+      const w: Any = (prefs.weekly && typeof prefs.weekly === "object") ? prefs.weekly : {};
+      const items: Any[] = Array.isArray(w.items) && w.items.length ? [...w.items] : [...WEEKLY_DEFAULTS];
+      items.push({ id: `tmp-${Date.now().toString(36)}`, title: String(action.title ?? "").slice(0, 120), assignee: String(action.assignee ?? ""), created_at: new Date().toISOString() });
+      return withPrefs({ weekly: { ...w, items } });
+    }
     case "weeklyRemove": {
       const w: Any = (prefs.weekly && typeof prefs.weekly === "object") ? prefs.weekly : {};
       const src: Any[] = Array.isArray(w.items) && w.items.length ? w.items : WEEKLY_DEFAULTS;
@@ -4270,7 +4286,8 @@ const WEEK_STYLES = `
 .wk-row { display:flex; align-items:center; gap:.85rem; border-radius:1rem; background:#fff; border:1px solid #e6e8ea; padding:.9rem 1rem; transition:border-color .15s ease, box-shadow .15s ease; }
 .wk-row:hover { border-color:#cfd6dd; box-shadow:0 1px 3px rgba(13,28,52,.07); }
 .wk-row.on { background:#f3faf5; border-color:#bfe3cb; }
-.wk-tick { display:flex; height:1.6rem; width:1.6rem; flex:none; align-items:center; justify-content:center; border-radius:999px; border:2px solid #cfd6dd; background:#fff; color:#fff; transition:all .15s ease; }
+.wk-tick { display:flex; height:1.6rem; width:1.6rem; flex:none; align-items:center; justify-content:center; border-radius:999px; border:2px solid #cfd6dd; background:#fff; color:#fff; transition:background .15s ease, border-color .15s ease, transform .1s ease; touch-action:manipulation; cursor:pointer; }
+.wk-tick:active { transform:scale(.88); }
 .wk-row.on .wk-tick { border-color:#2e9e5b; background:#2e9e5b; }
 .wk-title { font-size:.9rem; font-weight:600; color:#0d1c34; }
 .wk-row.on .wk-title { color:#4b5563; text-decoration:line-through; }
